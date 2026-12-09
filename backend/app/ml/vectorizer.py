@@ -4,13 +4,16 @@
 when the optional ML stack is installed and switched on (``EMBEDDINGS_ENABLED``, see
 ``app/embeddings.py``, which imports the heavy stack lazily) and otherwise falls back to
 a sparse bag-of-lemmas vector.  The fallback keeps the endpoint runnable - and the test
-suite deterministic - without ``torch``.  Only ``similarity`` and ``centroid`` know both
-backends; the rest of the pipeline is backend agnostic.
+suite deterministic - without ``torch``.
 
 Sprint 2, task 6.0 adds a third backend on the same sparse vectors: the trained TF-IDF
 model of ``app.ml.model``.  When its artifact is loaded, every lemma weighs its IDF
-instead of 1.0, so common ingredients stop dominating the answer.  The order of the
-choice is explicit and logged in the statistics of a request:
+instead of 1.0, so common ingredients stop dominating the answer.
+
+Practice 6, variant 5 makes the backends substitutable: every backend is a
+:class:`TextEncoder` with ``encode``, ``centroid`` and ``similarity``.  The pipeline gets
+one encoder and never asks which backend it is.  The order of the choice stays explicit
+and is reported in the statistics of a request:
 
 1. SBERT, when it is switched on and available (the target of ``ml_plan``);
 2. the trained model v1, when the artifact exists;
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import math
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
 
 from .. import embeddings
@@ -42,33 +46,111 @@ DenseVector = list[float]
 Vector = SparseVector | DenseVector
 
 
-def sparse_vector(text: str) -> SparseVector:
-    """Bag-of-lemmas vector of ``text``: every lemma of the text gets the weight 1.0."""
-    return dict.fromkeys(lemmatize_terms([text]), 1.0)
+class TextEncoder(ABC):
+    """One vectorizer backend; all backends are interchangeable for the pipeline.
 
+    The contract is the same for every implementation:
 
-def encode_texts(
-    texts: Sequence[str], settings: Settings, model: "TfidfModel | None" = None
-) -> tuple[list[Vector], str]:
-    """Vectorize ``texts`` and report the backend that was used.
-
-    Returns ``(vectors, backend)`` where ``backend`` is ``SBERT_BACKEND`` for sentence
-    embeddings, ``TFIDF_BACKEND`` for the trained model and ``SPARSE_BACKEND`` for the
-    fallback without a model.
+    * ``encode(texts)`` returns exactly one vector per input text, in the input order;
+    * vectors of one call belong to one backend and can be compared with each other;
+    * ``centroid`` of an empty list is ``{}``;
+    * ``similarity`` is symmetric and returns a value in ``[0, 1]`` for the vectors of
+      this encoder.
     """
-    if settings.embeddings_enabled and embeddings.is_available():
+
+    name: str = SPARSE_BACKEND
+
+    @abstractmethod
+    def encode(self, texts: Sequence[str]) -> list[Vector]:
+        """Vectorize ``texts``, one vector per text."""
+
+    def centroid(self, vectors: Sequence[Vector]) -> Vector:
+        """Centroid of a vector set; delegates to the backend-agnostic helper."""
+        return centroid(vectors)
+
+    def similarity(self, left: Vector, right: Vector) -> float:
+        """Cosine similarity of two vectors produced by this encoder."""
+        return similarity(left, right)
+
+
+class SparseBowEncoder(TextEncoder):
+    """Bag-of-lemmas fallback: every lemma weighs 1.0 and needs no model."""
+
+    name = SPARSE_BACKEND
+
+    def encode(self, texts: Sequence[str]) -> list[Vector]:
+        return [sparse_vector(text) for text in texts]
+
+
+class TfidfEncoder(TextEncoder):
+    """Trained TF-IDF model v1: every lemma weighs its IDF."""
+
+    name = TFIDF_BACKEND
+
+    def __init__(self, model: "TfidfModel") -> None:
+        self._model = model
+
+    def encode(self, texts: Sequence[str]) -> list[Vector]:
+        return [self._model.vector(text) for text in texts]
+
+
+class SbertEncoder(TextEncoder):
+    """Sentence embeddings of the optional ML stack."""
+
+    name = SBERT_BACKEND
+
+    def __init__(self, model_name: str) -> None:
+        self._model_name = model_name
+
+    def encode(self, texts: Sequence[str]) -> list[Vector]:
+        dense = embeddings.encode(list(texts), self._model_name)
+        return [list(vector) for vector in dense]
+
+
+class FallbackEncoder(TextEncoder):
+    """Use the primary encoder and fall back to the next one on a model error.
+
+    The SBERT stack is optional and may fail at runtime (missing model, broken install).
+    The fallback is part of the encoder contract, so the pipeline does not need a
+    ``try/except`` around vectorization, and ``name`` reports the backend actually used.
+    """
+
+    def __init__(self, primary: TextEncoder, fallback: TextEncoder) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._used = primary.name
+
+    @property
+    def name(self) -> str:
+        """Backend that produced the latest vectors."""
+        return self._used
+
+    def encode(self, texts: Sequence[str]) -> list[Vector]:
         try:
-            dense = embeddings.encode(list(texts), settings.embedding_model)
+            vectors = self._primary.encode(texts)
         except EMBEDDING_ERRORS:
             logger.warning(
                 "SBERT vectorization failed, the module falls back to bag-of-words",
                 exc_info=True,
             )
-        else:
-            return [list(vector) for vector in dense], SBERT_BACKEND
-    if model is not None:
-        return [model.vector(text) for text in texts], TFIDF_BACKEND
-    return [sparse_vector(text) for text in texts], SPARSE_BACKEND
+            self._used = self._fallback.name
+            return self._fallback.encode(texts)
+        self._used = self._primary.name
+        return vectors
+
+
+def encoder_for(settings: Settings, model: "TfidfModel | None" = None) -> TextEncoder:
+    """Build the encoder of this installation: SBERT, then TF-IDF, then bag-of-lemmas."""
+    sparse = SparseBowEncoder()
+    fallback: TextEncoder = TfidfEncoder(model) if model is not None else sparse
+    if settings.embeddings_enabled and embeddings.is_available():
+        return FallbackEncoder(SbertEncoder(settings.embedding_model), fallback)
+    return fallback
+
+
+def sparse_vector(text: str) -> SparseVector:
+    """Bag-of-lemmas vector of ``text``: every lemma of the text gets the weight 1.0."""
+    return dict.fromkeys(lemmatize_terms([text]), 1.0)
 
 
 def centroid(vectors: Sequence[Vector]) -> Vector:

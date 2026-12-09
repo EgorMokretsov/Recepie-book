@@ -10,14 +10,22 @@ Switching to ``sklearn.neighbors.NearestNeighbors`` (the library is already in
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Callable, Sequence
 
-from .vectorizer import Vector, similarity
+from .vectorizer import Vector
+from .vectorizer import similarity as default_similarity
 
 Neighbour = tuple[int, float]
+Similarity = Callable[[Vector, Vector], float]
 
 
-def k_nearest(profile: Vector, candidates: Sequence[Vector], *, k: int) -> list[Neighbour]:
+def k_nearest(
+    profile: Vector,
+    candidates: Sequence[Vector],
+    *,
+    k: int,
+    metric: Similarity = default_similarity,
+) -> list[Neighbour]:
     """Return ``(index, similarity)`` of the ``k`` closest ``candidates``.
 
     The result is sorted by similarity (most similar first) and truncated to ``k``.
@@ -25,7 +33,7 @@ def k_nearest(profile: Vector, candidates: Sequence[Vector], *, k: int) -> list[
     stable: the same input always gives the same answer.
     """
     scored: list[Neighbour] = [
-        (index, similarity(profile, candidate)) for index, candidate in enumerate(candidates)
+        (index, metric(profile, candidate)) for index, candidate in enumerate(candidates)
     ]
     scored.sort(key=lambda neighbour: neighbour[1], reverse=True)
     return scored[: max(k, 0)]
