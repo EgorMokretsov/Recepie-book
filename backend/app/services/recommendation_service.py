@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 
-from .. import embeddings
 from ..config import Settings
 from ..db import Database
 from ..errors import Unauthorized
@@ -13,19 +12,13 @@ from ..models import generated as generated_model
 from ..models import ratings as ratings_model
 from ..models import recipes as recipes_model
 from ..models import users as users_model
-from ..validation import has_any_term, parse_terms
-from . import allergen_service, smart_recommendation_service
+from ..validation import parse_terms
+from . import allergen_service, ranking, smart_recommendation_service
 from .missing_ingredients import attach_missing_ingredients
 from .recipe_presenter import present_recipes
 
 logger = logging.getLogger(__name__)
 
-PREFERENCE_BONUS = 0.2
-# A like is a stronger signal than a keyword match: it moves the recipe above an
-# equally covered candidate.  A dislike removes the recipe from the answer entirely
-# (sprint 5, task 1).
-RATING_BONUS = 0.3
-EMBEDDING_ERRORS = (ImportError, OSError, RuntimeError, ValueError)
 # A broken model artifact or an unexpected vector shape must not take the endpoint down:
 # the baseline scorer below is the graceful-degradation path.
 SMART_RECOMMENDATION_ERRORS = (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError)
@@ -105,11 +98,10 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
         }
 
     product_names = [row["product_name"] for row in items]
-    scores = _score_candidates(candidates, product_names, preferences, settings)
-    scores = [
-        score + (RATING_BONUS if int(row["id"]) in liked_ids else 0.0)
-        for row, score in zip(candidates, scores)
-    ]
+    # The ranking chain is built once per request: the algorithm comes from the
+    # settings, the rating bonus is the last decorator (practice 6, variant 4).
+    strategy = ranking.strategy_for(settings, liked_ids)
+    scores = strategy.score(candidates, product_names, preferences)
     ranked = sorted(zip(candidates, scores), key=lambda pair: pair[1], reverse=True)
     matched = [(row, score) for row, score in ranked if score > 0]
     if not matched:
@@ -126,43 +118,3 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
         "allergies and preferences",
         "recipes": recipes,
     }
-
-
-def _score_candidates(
-    candidates: list[dict], product_names: list[str], preferences: list[str], settings: Settings
-) -> list[float]:
-    """Score candidates with embeddings when enabled, otherwise with keyword overlap."""
-    if settings.embeddings_enabled and embeddings.is_available():
-        try:
-            return _semantic_scores(candidates, product_names, preferences, settings)
-        except EMBEDDING_ERRORS:
-            logger.warning(
-                "Embedding scoring failed, falling back to keyword scoring", exc_info=True
-            )
-    return [_keyword_score(row, product_names, preferences) for row in candidates]
-
-
-def _semantic_scores(
-    candidates: list[dict], product_names: list[str], preferences: list[str], settings: Settings
-) -> list[float]:
-    """Cosine similarity between the fridge profile and each recipe."""
-    query_text = ", ".join(product_names + preferences)
-    texts = [query_text] + [row["ingredients"] for row in candidates]
-    vectors = embeddings.encode(texts, settings.embedding_model)
-    similarities = embeddings.cosine_similarity(vectors[0], vectors[1:])
-    return [
-        similarity + (PREFERENCE_BONUS if has_any_term(row["ingredients"], preferences) else 0.0)
-        for row, similarity in zip(candidates, similarities)
-    ]
-
-
-def _keyword_score(row: dict, product_names: list[str], preferences: list[str]) -> float:
-    """Share of fridge products mentioned in the recipe, plus a preference bonus."""
-    if not product_names:
-        return 0.0
-    ingredients = row["ingredients"].lower()
-    matched = sum(1 for name in product_names if name.lower() in ingredients)
-    score = matched / len(product_names)
-    if has_any_term(row["ingredients"], preferences):
-        score += PREFERENCE_BONUS
-    return score
