@@ -10,7 +10,7 @@ from flask import Blueprint, jsonify
 
 from ..context import get_db
 from ..security import current_user_id, token_required
-from ..services import rating_service
+from ..services import profile_facade, rating_service
 from ..validation import json_object_body
 
 bp = Blueprint("ratings", __name__)
@@ -41,5 +41,9 @@ def remove_rating(recipe_id: int) -> tuple:
 @bp.get("/profile/preferences")
 @token_required
 def preferences() -> tuple:
-    """Return ratings, their totals and the allergies of the token owner."""
-    return jsonify(rating_service.preferences(get_db(), current_user_id())), 200
+    """Return ratings, their totals and the allergies of the token owner.
+
+    The endpoint delegates the whole subsystem to the profile facade (practice 6,
+    variant 7), so the HTTP layer does not know about the user and rating models.
+    """
+    return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
