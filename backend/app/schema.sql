@@ -8,6 +8,7 @@
 --   recipe_nutrition         calories/macros of a recipe parsed from the source page
 --   fridge_items             fridge contents
 --   favorite_recipes         favourite recipes of a user
+--   recipe_ratings          like/dislike decisions of a user about a recipe
 --   timers                   running timers of a recipe (sprint 3, task 1)
 --   generated_recipes        history of generated recipe lists
 --   user_allergy_preferences normalized allergies of a user
@@ -177,6 +178,25 @@ BEGIN
     END IF;
 END
 $$;
+
+-- Ratings of a recipe (sprint 5, task 1): one decision per user and recipe.  A
+-- row is either "like" or "dislike"; the pair is unique, so a repeated request
+-- updates the decision instead of adding a second one.  created_at marks the moment
+-- of the last decision (the upsert touches it), because the preference profile shows
+-- the newest ratings first.
+CREATE TABLE IF NOT EXISTS recipe_ratings (
+    id         serial      PRIMARY KEY,
+    user_id    integer     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    recipe_id  integer     NOT NULL REFERENCES recipes (id) ON DELETE CASCADE,
+    value      varchar(8)  NOT NULL CHECK (value IN ('like', 'dislike')),
+    created_at timestamp   NOT NULL DEFAULT current_timestamp,
+    CONSTRAINT recipe_ratings_user_recipe_key UNIQUE (user_id, recipe_id)
+);
+
+-- The recommendation module reads the likes and the dislikes of one user; the
+-- preference profile lists the same rows newest first.
+CREATE INDEX IF NOT EXISTS recipe_ratings_user_value_idx
+    ON recipe_ratings (user_id, value);
 
 -- Timers of a recipe (sprint 3, task 1). A timer is an absolute deadline, not a
 -- counter: ends_at is computed by the database, so a restart, a second worker or a

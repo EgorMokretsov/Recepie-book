@@ -9,6 +9,7 @@ import AuthLayout from './components/layout/AuthLayout';
 import FridgePage from './pages/FridgePage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
+import PreferencesPage from './pages/PreferencesPage';
 import RecipePage from './pages/RecipePage';
 
 /** `/` has no screen of its own: send a signed-in user to the fridge, a guest to login. */
@@ -37,6 +38,7 @@ export default function App() {
             <Route element={<AppLayout />}>
               <Route path={ROUTES.recipe} element={<RecipePage />} />
               <Route path={ROUTES.fridge} element={<FridgePage />} />
+              <Route path={ROUTES.preferences} element={<PreferencesPage />} />
               <Route path={ROUTES.notFound} element={<NotFoundPage />} />
             </Route>
           </Route>

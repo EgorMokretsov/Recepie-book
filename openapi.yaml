@@ -312,6 +312,139 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /recipes/{id}/rating:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Идентификатор рецепта (recipes.id)
+        schema:
+          type: integer
+          format: int64
+
+    get:
+      tags: [Ratings]
+      summary: Получить оценку рецепта текущим пользователем
+      description: >
+        Возвращает решение текущего пользователя о рецепте: like, dislike или null,
+        если рецепт ещё не оценён. user_id берётся только из токена, передать его
+        в запросе нельзя.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Текущая оценка (value = null, если оценки нет)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingStatus'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Рецепт с таким id не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags: [Ratings]
+      summary: Поставить или изменить оценку рецепта
+      description: >
+        Идемпотентно: пара (user_id, recipe_id) уникальна
+        (recipe_ratings_user_recipe_key), поэтому повторный запрос обновляет значение
+        и время решения. dislike исключает рецепт из рекомендаций, like даёт бонус
+        в ранжировании.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingInput'
+      responses:
+        '200':
+          description: Оценка сохранена (или обновлена)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeRating'
+        '400':
+          description: Тело не объект или value не like/dislike
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Рецепт с таким id не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags: [Ratings]
+      summary: Убрать оценку рецепта
+      description: >
+        Удаляется только решение текущего пользователя. Оценка другого пользователя
+        для него не существует, поэтому ответ — 404, а не 403.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Оценка удалена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: У текущего пользователя нет оценки этого рецепта
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /profile/preferences:
+    get:
+      tags: [Ratings]
+      summary: Профиль предпочтений пользователя
+      description: >
+        Оценки текущего пользователя (от новых к старым), их количество по каждому
+        значению и список аллергий из user_allergy_preferences. user_id берётся только
+        из токена.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Профиль предпочтений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /favorite_recipes:
     get:
       tags: [Favorites]
@@ -1002,6 +1135,75 @@ components:
           type: array
           items:
             type: string
+
+    RatingInput:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          enum: [like, dislike]
+          description: Решение пользователя о рецепте
+
+    RatingStatus:
+      type: object
+      required: [recipe_id, value]
+      properties:
+        recipe_id:
+          type: integer
+        value:
+          type: string
+          nullable: true
+          description: like, dislike или null, если рецепт ещё не оценён
+
+    RecipeRating:
+      type: object
+      required: [message, recipe_id, value, created_at]
+      properties:
+        message:
+          type: string
+        recipe_id:
+          type: integer
+        value:
+          type: string
+          enum: [like, dislike]
+        created_at:
+          type: string
+          format: date-time
+
+    RatedRecipe:
+      type: object
+      required: [recipe_id, recipe_name, value, created_at]
+      properties:
+        recipe_id:
+          type: integer
+        recipe_name:
+          type: string
+        value:
+          type: string
+          enum: [like, dislike]
+        created_at:
+          type: string
+          format: date-time
+
+    Preferences:
+      type: object
+      required: [liked, disliked, allergies, ratings]
+      properties:
+        liked:
+          type: integer
+          description: Сколько рецептов оценено как like
+        disliked:
+          type: integer
+          description: Сколько рецептов оценено как dislike
+        allergies:
+          type: array
+          items:
+            type: string
+        ratings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RatedRecipe'
 
     Ingredient:
       type: object

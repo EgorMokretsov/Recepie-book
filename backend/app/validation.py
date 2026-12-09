@@ -125,6 +125,23 @@ def require_positive_int(data: dict, field: str) -> int:
     return value
 
 
+def require_choice(data: dict, field: str, choices: Sequence[str]) -> str:
+    """Return a string field that must be one of ``choices``.
+
+    Used by ``PUT /recipes/{id}/rating``: the vocabulary (``like``/``dislike``) lives in
+    one place instead of being compared with string literals in the API layer.
+    """
+    value = data.get(field)
+    if value is None:
+        raise BadRequest(f"Field '{field}' is required")
+    if not isinstance(value, str):
+        raise BadRequest(f"Field '{field}' must be a string")
+    value = value.strip()
+    if value not in choices:
+        raise BadRequest(f"Field '{field}' must be one of: {', '.join(choices)}")
+    return value
+
+
 def require_int_in_range(data: dict, field: str, *, minimum: int, maximum: int) -> int:
     """Return a required integer field inside ``[minimum, maximum]``.
 
