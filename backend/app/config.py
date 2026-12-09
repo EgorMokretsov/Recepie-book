@@ -27,6 +27,10 @@ DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
 DEFAULT_LOG_LEVEL = "INFO"
 DEFAULT_CORS_ORIGINS = ("*",)
 DEFAULT_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+# Official public MCP server of Vkusvill (sprint 5, task 5); the search and the cart
+# link work without OAuth, personalized tools would need it.
+DEFAULT_VKUSVILL_MCP_URL = "https://mcp.vkusvill.ru/mcp"
+DEFAULT_VKUSVILL_MCP_TIMEOUT = 10
 TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 
 Environ = Mapping[str, str]
@@ -89,6 +93,13 @@ class Settings:
         # Trained artifact of the v1 model (task 6.0). Empty means "the default path
         # app/ml/artifacts/v1.json"; a missing file keeps the bag-of-lemmas fallback.
         self.smart_recommendations_artifact = env.get("SMART_RECOMMENDATIONS_ARTIFACT", "")
+        # Vkusvill integration: off by default, so a test or a demo cannot call the
+        # external service by accident.
+        self.vkusvill_enabled = _as_bool(env.get("VKUSVILL_MCP_ENABLED"), False)
+        self.vkusvill_mcp_url = env.get("VKUSVILL_MCP_URL") or DEFAULT_VKUSVILL_MCP_URL
+        self.vkusvill_mcp_timeout = _as_int(
+            env.get("VKUSVILL_MCP_TIMEOUT"), DEFAULT_VKUSVILL_MCP_TIMEOUT
+        )
         self.rate_limit_enabled = _as_bool(env.get("RATE_LIMIT_ENABLED"), False)
         self.rate_limit_max_requests = _as_int(
             env.get("RATE_LIMIT_MAX_REQUESTS"), DEFAULT_RATE_LIMIT_MAX_REQUESTS

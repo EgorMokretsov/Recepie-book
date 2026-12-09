@@ -54,11 +54,51 @@ function renderAt(path: string) {
   );
 }
 
-function mockFetch(recipes: RecipeDto[], status = 200) {
-  const calls: string[] = [];
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+interface CartOptions {
+  cartStatus?: number;
+  cart?: {
+    message: string;
+    link: string | null;
+    matched: {
+      ingredient: string;
+      product_id: number;
+      product_name: string;
+      price: number | null;
+      url: string | null;
+      quantity: number;
+    }[];
+    unmatched: string[];
+  };
+}
+
+function mockFetch(recipes: RecipeDto[], status = 200, cartOptions: CartOptions = {}) {
+  const calls: { url: string; method: string; body?: string }[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    calls.push(url);
+    calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string | undefined });
+    if (url.includes('/cart_link')) {
+      const cartStatus = cartOptions.cartStatus ?? 200;
+      if (cartStatus !== 200) {
+        return jsonResponse({ error: 'Cart failed' }, cartStatus);
+      }
+      return jsonResponse(
+        cartOptions.cart ?? {
+          message: 'Cart with 1 product(s) is ready',
+          link: 'https://vkusvill.ru/mobile?basket&share=1',
+          matched: [
+            {
+              ingredient: 'сахар',
+              product_id: 1,
+              product_name: 'Сахар-песок, 1 кг',
+              price: 80,
+              url: null,
+              quantity: 2,
+            },
+          ],
+          unmatched: ['рис'],
+        },
+      );
+    }
     if (url.includes('/recommend_recipes')) {
       return jsonResponse({ message: 'Recommended 2 recipe(s)', recipes }, status);
     }
@@ -111,6 +151,72 @@ describe('recommendations page', () => {
     );
   });
 
+  it('builds a Vkusvill cart with the matched products and the link', async () => {
+    const user = userEvent.setup();
+    const { calls } = mockFetch([PARTIAL, READY]);
+    renderAt('/recommendations');
+
+    const card = (await screen.findByRole('heading', { name: 'Молочная каша' })).closest(
+      'li',
+    ) as HTMLElement;
+    await user.click(within(card).getByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    const link = await screen.findByRole('link', { name: 'Открыть корзину ВкусВилл' });
+    expect(link).toHaveAttribute('href', 'https://vkusvill.ru/mobile?basket&share=1');
+    expect(screen.getByText('Сахар-песок, 1 кг × 2')).toBeInTheDocument();
+    expect(screen.getByText(/Не нашлось: рис/)).toBeInTheDocument();
+    const post = calls.find((call) => call.method === 'POST' && call.url.endsWith('/cart_link'));
+    expect(JSON.parse(String(post?.body))).toEqual({ recipe_id: PARTIAL.id });
+  });
+
+  it('explains a disabled integration', async () => {
+    const user = userEvent.setup();
+    mockFetch([PARTIAL], 200, { cartStatus: 503 });
+    renderAt('/recommendations');
+
+    await user.click(await screen.findByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Интеграция с ВкусВилл выключена/);
+  });
+
+  it('explains an unreachable Vkusvill', async () => {
+    const user = userEvent.setup();
+    mockFetch([PARTIAL], 200, { cartStatus: 502 });
+    renderAt('/recommendations');
+
+    await user.click(await screen.findByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ВкусВилл сейчас не отвечает/);
+  });
+
+  it('shows a cart without a link when nothing was found', async () => {
+    const user = userEvent.setup();
+    mockFetch([PARTIAL], 200, {
+      cart: {
+        message: 'Vkusvill has no products for the missing ingredients',
+        link: null,
+        matched: [],
+        unmatched: ['сахар', 'рис'],
+      },
+    });
+    renderAt('/recommendations');
+
+    await user.click(await screen.findByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    expect(
+      await screen.findByText('Vkusvill has no products for the missing ingredients'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Не нашлось: сахар, рис/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Открыть корзину ВкусВилл' })).toBeNull();
+  });
+
+  it('returns to the login screen when the cart request is rejected', async () => {
+    const user = userEvent.setup();
+    mockFetch([PARTIAL], 200, { cartStatus: 401 });
+    renderAt('/recommendations');
+
+    await user.click(await screen.findByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+    expect(await screen.findByRole('heading', { name: 'С возвращением!' })).toBeInTheDocument();
+  });
+
   it('explains the empty answer with links to the fridge and the profile', async () => {
     mockFetch([]);
     renderAt('/recommendations');
@@ -141,9 +247,9 @@ describe('recommendations page', () => {
     renderAt('/recommendations');
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    const before = calls.filter((url) => url.includes('/recommend_recipes')).length;
+    const before = calls.filter((call) => call.url.includes('/recommend_recipes')).length;
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
-    expect(calls.filter((url) => url.includes('/recommend_recipes')).length).toBeGreaterThan(
+    expect(calls.filter((call) => call.url.includes('/recommend_recipes')).length).toBeGreaterThan(
       before,
     );
   });
