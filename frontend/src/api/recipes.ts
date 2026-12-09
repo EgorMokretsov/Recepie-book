@@ -53,3 +53,19 @@ export function getRecipe(
 ): Promise<RecipeDto> {
   return apiRequest<RecipeDto>(`/recipes/${encodeURIComponent(recipeId)}`, { token, signal });
 }
+
+/** `GET /recipes?search=`: substring of the name or the ingredients (openapi.yaml). */
+export function searchRecipes(
+  token: string,
+  params: { search: string; limit?: number; offset?: number },
+  signal?: AbortSignal,
+): Promise<RecipeDto[]> {
+  const query = new URLSearchParams({ search: params.search });
+  if (params.limit !== undefined) {
+    query.set('limit', String(params.limit));
+  }
+  if (params.offset !== undefined) {
+    query.set('offset', String(params.offset));
+  }
+  return apiRequest<RecipeDto[]>(`/recipes?${query.toString()}`, { token, signal });
+}

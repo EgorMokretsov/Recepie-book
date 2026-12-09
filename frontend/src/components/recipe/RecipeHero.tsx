@@ -1,5 +1,4 @@
 import { ChefHat, CircleCheck, Clock, Heart, Users } from 'lucide-react';
-import { useState } from 'react';
 
 import recipeHero from '../../assets/recipe-hero.svg';
 import type { RecipeView } from './types';
@@ -8,15 +7,22 @@ import styles from './RecipeHero.module.css';
 
 interface RecipeHeroProps {
   recipe: RecipeView;
+  favorite: boolean;
+  favoriteBusy?: boolean;
+  onToggleFavorite: () => void;
 }
 
 /**
  * First screen of the recipe: the photo, title, meta row, fridge summary and favourite
- * button. The recipe comes from `GET /recipes/{id}`; the only local state is the visual
- * state of the favourite button, because favourites still have no client API call.
+ * button. The recipe comes from `GET /recipes/{id}`; the favourite state and its request
+ * belong to the page (`/favorite_recipes`), so the hero stays a presentation component.
  */
-export default function RecipeHero({ recipe }: RecipeHeroProps) {
-  const [favorite, setFavorite] = useState(false);
+export default function RecipeHero({
+  recipe,
+  favorite,
+  favoriteBusy = false,
+  onToggleFavorite,
+}: RecipeHeroProps) {
   const known =
     recipe.ingredients.length > 0 && recipe.ingredients.every((item) => item.available !== null);
   const available = recipe.ingredients.filter((item) => item.available === true).length;
@@ -80,9 +86,10 @@ export default function RecipeHero({ recipe }: RecipeHeroProps) {
           variant="outline"
           icon={<Heart size={18} />}
           aria-pressed={favorite}
-          onClick={() => setFavorite((value) => !value)}
+          disabled={favoriteBusy}
+          onClick={onToggleFavorite}
         >
-          В избранное
+          {favorite ? 'В избранном' : 'В избранное'}
         </Button>
       </div>
     </section>

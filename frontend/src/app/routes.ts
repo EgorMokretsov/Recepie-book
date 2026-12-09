@@ -12,6 +12,8 @@ export const ROUTES = {
   fridge: '/fridge',
   recommendations: '/recommendations',
   preferences: '/preferences',
+  search: '/search',
+  favorites: '/favorites',
   notFound: '*',
 } as const;
 

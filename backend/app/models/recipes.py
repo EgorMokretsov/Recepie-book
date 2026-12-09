@@ -18,6 +18,34 @@ def list_recipes(db: Database, *, limit: int, offset: int) -> list[dict]:
     return db.fetch_all(sql, (limit, offset))
 
 
+def _like_pattern(value: str) -> str:
+    """Turn a user query into an escaped ``ILIKE``-style pattern.
+
+    ``%`` and ``_`` are wildcards of SQL, so they are escaped: a search for "100%" must
+    look for the literal text, not for any string after "100".  ``ё`` is folded to ``е``
+    in the query and in the column (see :func:`search_recipes`), because users type both.
+    """
+    folded = value.strip().lower().replace("ё", "е")
+    escaped = folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def search_recipes(db: Database, *, query: str, limit: int, offset: int) -> list[dict]:
+    """Return a page of recipes whose name or ingredients contain ``query``.
+
+    Case- and ``ё``-insensitive (``translate`` folds the column, ``lower`` the query);
+    the LIKE pattern is escaped, so user input cannot turn into a wildcard or SQL.
+    """
+    pattern = _like_pattern(query)
+    sql = (
+        f"SELECT {RECIPE_COLUMNS} FROM recipes "
+        "WHERE translate(lower(recipe_name), 'ё', 'е') LIKE %s ESCAPE '\\' "
+        "   OR translate(lower(ingredients), 'ё', 'е') LIKE %s ESCAPE '\\' "
+        "ORDER BY id LIMIT %s OFFSET %s"
+    )
+    return db.fetch_all(sql, (pattern, pattern, limit, offset))
+
+
 def list_all_recipes(db: Database) -> list[dict]:
     """Return every recipe ordered by id.
 

@@ -176,6 +176,8 @@ paths:
         Список отдаётся страницами (CONTRIBUTION.md §4): limit — размер страницы
         (по умолчанию 50, максимум 200), offset — сколько записей пропустить
         (по умолчанию 0). Порядок стабильный — по возрастанию id.
+        Параметр search ищет подстроку в названии рецепта и в тексте ингредиентов без
+        учёта регистра и буквы «ё»; символы % и _ считаются обычным текстом.
       parameters:
         - name: limit
           in: query
@@ -195,9 +197,18 @@ paths:
             minimum: 0
             maximum: 1000000
             default: 0
+        - name: search
+          in: query
+          required: false
+          description: >
+            Подстрока для поиска по recipe_name и ingredients (без учёта регистра и «ё»).
+            Пустое значение — обычная страница каталога.
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
-          description: Страница рецептов (пустой массив, если offset больше числа записей)
+          description: Страница рецептов (пустой массив, если ничего не найдено)
           content:
             application/json:
               schema:
@@ -205,7 +216,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/Recipe'
         '400':
-          description: limit или offset не целое число либо вне допустимого диапазона
+          description: >
+            limit или offset не целое число либо вне допустимого диапазона; search
+            длиннее 200 символов
           content:
             application/json:
               schema:
@@ -486,7 +499,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/Recipe'
         '400':
-          description: limit или offset не целое число либо вне допустимого диапазона
+          description: >
+            limit или offset не целое число либо вне допустимого диапазона; search
+            длиннее 200 символов
           content:
             application/json:
               schema:
@@ -690,7 +705,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/FridgeItem'
         '400':
-          description: limit или offset не целое число либо вне допустимого диапазона
+          description: >
+            limit или offset не целое число либо вне допустимого диапазона; search
+            длиннее 200 символов
           content:
             application/json:
               schema:
@@ -762,7 +779,9 @@ paths:
                 items:
                   $ref: '#/components/schemas/FridgeItem'
         '400':
-          description: limit или offset не целое число либо вне допустимого диапазона
+          description: >
+            limit или offset не целое число либо вне допустимого диапазона; search
+            длиннее 200 символов
           content:
             application/json:
               schema:

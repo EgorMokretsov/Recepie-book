@@ -204,6 +204,13 @@ describe('preference profile', () => {
     expect(screen.getByText(/Аллергии не указаны/)).toBeInTheDocument();
   });
 
+  it('returns to the login screen when the token is rejected', async () => {
+    mockFetch({ preferencesStatus: 401 });
+    renderAt('/preferences');
+
+    expect(await screen.findByRole('heading', { name: 'С возвращением!' })).toBeInTheDocument();
+  });
+
   it('offers a retry after a failed load', async () => {
     const user = userEvent.setup();
     const { calls } = mockFetch({ preferencesStatus: 500 });
