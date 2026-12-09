@@ -24,6 +24,7 @@ from ..models import generated as generated_model
 from ..models import recipes as recipes_model
 from ..models import users as users_model
 from ..validation import parse_terms
+from .missing_ingredients import attach_missing_ingredients
 from .recipe_presenter import present_recipes
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,8 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
 
     selected = [entry.recipe for entry in outcome["recipes"]]
     generated_model.record_generated(db, user_id, [int(row["id"]) for row in selected])
+    presented = present_recipes(db, selected)
+    attach_missing_ingredients(presented, [row["product_name"] for row in items])
     logger.info(
         "Smart recommendations for user %s: %s candidate(s), %s rejected by allergy, "
         "vectorizer=%s, model_documents=%s, cold_start=%s",
@@ -92,5 +95,5 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
             f"Recommended {len(selected)} recipe(s) for {context}: {stats['candidates']} "
             f"candidate(s), {stats['rejected_by_allergy']} rejected by allergy"
         ),
-        "recipes": present_recipes(db, selected),
+        "recipes": presented,
     }

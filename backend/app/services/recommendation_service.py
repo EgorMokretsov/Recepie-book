@@ -15,6 +15,7 @@ from ..models import recipes as recipes_model
 from ..models import users as users_model
 from ..validation import has_any_term, parse_terms
 from . import allergen_service, smart_recommendation_service
+from .missing_ingredients import attach_missing_ingredients
 from .recipe_presenter import present_recipes
 
 logger = logging.getLogger(__name__)
@@ -43,9 +44,13 @@ def suggest_recipes(db: Database, user_id: int, settings: Settings) -> dict:
     if not found:
         return {"message": "No recipes found for your expired products"}
     generated_model.record_generated(db, user_id, [int(row["id"]) for row in found])
+    recipes = present_recipes(db, found)
+    attach_missing_ingredients(
+        recipes, [row["product_name"] for row in fridge_model.list_user_items(db, user_id)]
+    )
     return {
         "message": f"Found {len(found)} recipe(s) to use up your expired products",
-        "recipes": present_recipes(db, found),
+        "recipes": recipes,
     }
 
 
@@ -112,10 +117,14 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
 
     selected = matched[: settings.recommendations_limit]
     generated_model.record_generated(db, user_id, [int(row["id"]) for row, _ in selected])
+    recipes = present_recipes(db, [row for row, _ in selected])
+    # The screen shows "докупить" next to every card, so the answer carries the missing
+    # ingredients of each recipe (sprint 5, task 2).
+    attach_missing_ingredients(recipes, product_names)
     return {
         "message": f"Recommended {len(selected)} recipe(s) based on your fridge, "
         "allergies and preferences",
-        "recipes": present_recipes(db, [row for row, _ in selected]),
+        "recipes": recipes,
     }
 
 

@@ -134,6 +134,7 @@ def test_suggest_recipes_uses_the_expired_products(db_client, register_user, add
         "servings",
         "steps",
         "nutrition",
+        "missing_ingredients",
     }
 
     # generated_recipes keeps what was offered (docs/db_scheme.png).
@@ -185,3 +186,20 @@ def test_recommend_recipes_uses_the_fridge_and_skips_the_allergies(
     add_fridge_items(empty_user_id, "milk", TOMORROW)
     fallback = db_client.get("/recommend_recipes", headers=_auth(empty_token))
     assert [recipe["name"] for recipe in fallback.get_json()["recipes"]] == ["Milk soup"]
+
+
+def test_recommendations_report_the_missing_ingredients(db_client, register_user, add_fridge_items):
+    """Every recommended recipe says what to buy: the fridge covers only part of it."""
+    user_id, token = register_user()
+    db_client.post("/recipes", json=MILK_RECIPE)
+    add_fridge_items(user_id, "milk", TOMORROW)
+
+    body = db_client.get("/recommend_recipes", headers=_auth(token)).get_json()
+    recipe = body["recipes"][0]
+    # "milk, sugar, rice" with milk in the fridge: the other two products are missing.
+    assert recipe["missing_ingredients"] == ["sugar", "rice"]
+
+    add_fridge_items(user_id, "sugar", TOMORROW)
+    add_fridge_items(user_id, "rice", TOMORROW)
+    full = db_client.get("/recommend_recipes", headers=_auth(token)).get_json()
+    assert full["recipes"][0]["missing_ingredients"] == []
