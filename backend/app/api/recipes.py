@@ -12,6 +12,7 @@ from ..validation import (
     MAX_PAGE_OFFSET,
     json_object_body,
     query_int,
+    query_string,
 )
 
 bp = Blueprint("recipes", __name__)
@@ -19,10 +20,16 @@ bp = Blueprint("recipes", __name__)
 
 @bp.get("/recipes")
 def list_recipes() -> tuple:
-    """Return a page of recipes: ``?limit=&offset=`` (CONTRIBUTION.md §4)."""
+    """Return a page of recipes: ``?limit=&offset=&search=`` (CONTRIBUTION.md §4)."""
     limit = query_int("limit", default=DEFAULT_PAGE_LIMIT, minimum=1, maximum=MAX_PAGE_LIMIT)
     offset = query_int("offset", default=0, minimum=0, maximum=MAX_PAGE_OFFSET)
-    return jsonify(recipe_service.list_recipes(get_db(), limit=limit, offset=offset)), 200
+    search = query_string("search")
+    return (
+        jsonify(
+            recipe_service.list_recipes(get_db(), limit=limit, offset=offset, search=search or None)
+        ),
+        200,
+    )
 
 
 @bp.post("/recipes")

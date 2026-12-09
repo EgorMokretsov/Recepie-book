@@ -5,6 +5,11 @@
   padding: var(--space-4) var(--gutter) var(--space-9);
 }
 
+.favoriteError {
+  color: var(--color-danger, #b3261e);
+  font-size: var(--text-sm);
+}
+
 .content {
   display: grid;
   grid-template-columns: 438px minmax(0, 1fr);

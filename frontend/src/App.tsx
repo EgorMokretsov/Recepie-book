@@ -6,11 +6,13 @@ import RequireAuth from './auth/RequireAuth';
 import ErrorBoundary from './components/ErrorBoundary';
 import AppLayout from './components/layout/AppLayout';
 import AuthLayout from './components/layout/AuthLayout';
+import FavoritesPage from './pages/FavoritesPage';
 import FridgePage from './pages/FridgePage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import PreferencesPage from './pages/PreferencesPage';
 import RecommendationsPage from './pages/RecommendationsPage';
+import SearchPage from './pages/SearchPage';
 import RecipePage from './pages/RecipePage';
 
 /** `/` has no screen of its own: send a signed-in user to the fridge, a guest to login. */
@@ -40,6 +42,8 @@ export default function App() {
               <Route path={ROUTES.recipe} element={<RecipePage />} />
               <Route path={ROUTES.fridge} element={<FridgePage />} />
               <Route path={ROUTES.recommendations} element={<RecommendationsPage />} />
+              <Route path={ROUTES.search} element={<SearchPage />} />
+              <Route path={ROUTES.favorites} element={<FavoritesPage />} />
               <Route path={ROUTES.preferences} element={<PreferencesPage />} />
               <Route path={ROUTES.notFound} element={<NotFoundPage />} />
             </Route>

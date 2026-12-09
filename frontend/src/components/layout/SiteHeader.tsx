@@ -8,16 +8,14 @@ import styles from './SiteHeader.module.css';
 
 export type HeaderVariant = 'auth' | 'app';
 
-const LATER = 'Раздел появится позже';
-
 interface SiteHeaderProps {
   variant: HeaderVariant;
 }
 
 /**
- * Header of both frames. The fridge and the preference profile are real links now; the
- * favourites stay a button marked `aria-disabled`, because that page does not exist yet.
- * The active pill is driven by the current address (`aria-current` of `NavLink`).
+ * Header of both frames. Every navigation item is a real link now (fridge, search,
+ * recommendations, favourites, preference profile); the active pill is driven by the
+ * current address (`aria-current` of `NavLink`).
  */
 export default function SiteHeader({ variant }: SiteHeaderProps) {
   const { email, logout } = useAuth();
@@ -47,15 +45,18 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
               <NavLink to={ROUTES.fridge} className={styles.navItem}>
                 Мой холодильник
               </NavLink>
+              <NavLink to={ROUTES.search} className={styles.navItem}>
+                Поиск
+              </NavLink>
               <NavLink to={ROUTES.recommendations} className={styles.navItem}>
                 Рекомендации
               </NavLink>
               <NavLink to={ROUTES.preferences} className={styles.navItem}>
                 Предпочтения
               </NavLink>
-              <button type="button" className={styles.navItem} aria-disabled="true" title={LATER}>
+              <NavLink to={ROUTES.favorites} className={styles.navItem}>
                 Избранное
-              </button>
+              </NavLink>
             </nav>
             <div className={styles.user}>
               <span className={styles.userName} title={displayName}>

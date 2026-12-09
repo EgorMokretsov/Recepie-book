@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { ApiError } from '../api/client';
+import { addFavorite, listFavorites, removeFavorite } from '../api/favorites';
 import { listFridgeItems } from '../api/fridge';
 import { getRating, rateRecipe, removeRating } from '../api/ratings';
 import type { RatingValue } from '../api/ratings';
@@ -108,6 +109,9 @@ export default function RecipePage() {
   const [rating, setRating] = useState<RatingValue | null>(null);
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingError, setRatingError] = useState<string | null>(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(
@@ -128,6 +132,20 @@ export default function RecipePage() {
         setBaseInput(data.servings === null ? '' : String(data.servings));
         setSelectedServings(data.servings ?? 1);
         setServingsInput(String(data.servings ?? 1));
+
+        // Optional data: the favourite toggle simply starts unpressed when the list
+        // cannot be loaded, and the recipe itself stays available.
+        try {
+          const favorites = await listFavorites(token, signal);
+          if (!signal.aborted) {
+            setIsFavorite(favorites.some((favorite) => favorite.id === Number(recipeId)));
+          }
+        } catch (cause) {
+          if (cause instanceof ApiError && cause.status === 401) {
+            logout();
+            return;
+          }
+        }
 
         try {
           const fridge = await listFridgeItems(token, signal);
@@ -229,6 +247,32 @@ export default function RecipePage() {
     }
   };
 
+  const handleFavoriteToggle = async () => {
+    const id = Number(recipeId);
+    if (!token || !Number.isSafeInteger(id) || id <= 0) {
+      return;
+    }
+    setFavoriteBusy(true);
+    setFavoriteError(null);
+    try {
+      if (isFavorite) {
+        await removeFavorite(token, id);
+        setIsFavorite(false);
+      } else {
+        await addFavorite(token, id);
+        setIsFavorite(true);
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        return;
+      }
+      setFavoriteError('Не удалось обновить избранное. Попробуйте ещё раз.');
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
   const baseValid = baseServings !== null && baseServings > 0;
   const selectedValid = parsePositiveInt(servingsInput) !== null;
   // While the input is invalid, keep the last valid serving count: the user must not see
@@ -305,7 +349,18 @@ export default function RecipePage() {
   return (
     <div className={styles.page} data-recipe-id={recipeId}>
       <Breadcrumbs title={view.title} />
-      <RecipeHero recipe={view} />
+      <RecipeHero
+        recipe={view}
+        favorite={isFavorite}
+        favoriteBusy={favoriteBusy}
+        onToggleFavorite={() => void handleFavoriteToggle()}
+      />
+
+      {favoriteError ? (
+        <p className={styles.favoriteError} role="alert">
+          {favoriteError}
+        </p>
+      ) : null}
 
       <RatingButtons
         value={rating}

@@ -46,6 +46,10 @@ PAGINATED_ROUTES = [
     ("/fridge_items", "get"),
     ("/profile/fridge", "get"),
 ]
+# Query parameters that a paginated address may carry besides limit/offset.
+# ``GET /recipes`` takes ``search`` (sprint 5, task 3); the other pages have none, so a
+# typo like ``?seach=`` would be an undocumented parameter and fail the test below.
+EXTRA_QUERY_PARAMS = {("/recipes", "get"): {"search"}}
 RECIPE_PAYLOAD = {
     "name": "Contract soup",
     "ingredients": "Картофель — 3 шт., Соль",
@@ -205,7 +209,8 @@ def test_the_pagination_limits_match_the_application_constants():
             for parameter in contract()["paths"][path][method].get("parameters", [])
             if parameter["in"] == "query"
         }
-        assert set(parameters) == {"limit", "offset"}, f"{method.upper()} {path}: {parameters}"
+        expected = {"limit", "offset"} | EXTRA_QUERY_PARAMS.get((path, method), set())
+        assert set(parameters) == expected, f"{method.upper()} {path}: {parameters}"
         assert parameters["limit"] == {
             "type": "integer",
             "minimum": 1,

@@ -128,6 +128,13 @@ describe('recommendations page', () => {
     );
   });
 
+  it('returns to the login screen when the token is rejected', async () => {
+    mockFetch([], 401);
+    renderAt('/recommendations');
+
+    expect(await screen.findByRole('heading', { name: 'С возвращением!' })).toBeInTheDocument();
+  });
+
   it('offers a retry after a failed load', async () => {
     const user = userEvent.setup();
     const { calls } = mockFetch([], 500);

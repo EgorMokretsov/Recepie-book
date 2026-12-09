@@ -38,9 +38,16 @@ def _validated(payload: dict) -> dict:
     }
 
 
-def list_recipes(db: Database, *, limit: int, offset: int) -> list[dict]:
-    """Return one page of recipes (openapi.yaml: ``?limit=&offset=``)."""
-    rows = recipes_model.list_recipes(db, limit=limit, offset=offset)
+def list_recipes(db: Database, *, limit: int, offset: int, search: str | None = None) -> list[dict]:
+    """Return one page of recipes (openapi.yaml: ``?limit=&offset=&search=``).
+
+    ``search`` matches the recipe name and the ingredient text; an empty value keeps the
+    plain catalogue page, so the old clients of ``GET /recipes`` are unaffected.
+    """
+    if search:
+        rows = recipes_model.search_recipes(db, query=search, limit=limit, offset=offset)
+    else:
+        rows = recipes_model.list_recipes(db, limit=limit, offset=offset)
     return present_recipes(db, rows)
 
 

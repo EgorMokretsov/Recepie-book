@@ -47,6 +47,8 @@ MAX_ACTIVE_TIMERS = 20
 DEFAULT_PAGE_LIMIT = 50
 MAX_PAGE_LIMIT = 200
 MAX_PAGE_OFFSET = 1_000_000
+# ?search= of GET /recipes: longer input is a client mistake, not a query.
+MAX_SEARCH_LENGTH = 200
 
 
 def json_object_body() -> dict:
@@ -244,6 +246,21 @@ def query_int(name: str, *, default: int, minimum: int, maximum: int) -> int:
         raise BadRequest(
             f"Query parameter '{name}' must be between {minimum} and {maximum}, got {value}"
         )
+    return value
+
+
+def query_string(name: str, *, max_length: int = MAX_SEARCH_LENGTH) -> str:
+    """Return an optional trimmed query-string parameter.
+
+    A missing parameter is an empty string; a value longer than ``max_length`` is a 400,
+    so an oversized search does not reach the database.
+    """
+    raw = request.args.get(name)
+    if raw is None:
+        return ""
+    value = raw.strip()
+    if len(value) > max_length:
+        raise BadRequest(f"Query parameter '{name}' must be at most {max_length} characters long")
     return value
 
 
