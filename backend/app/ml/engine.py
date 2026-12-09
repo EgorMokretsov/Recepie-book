@@ -61,6 +61,7 @@ def recommend_safe_recipes(
     settings: Settings,
     ingredient_names: Mapping[int, Sequence[str]] | None = None,
     model: "TfidfModel | None" = None,
+    encoder: "vectorizer.TextEncoder | None" = None,
 ) -> dict:
     """Run the pipeline and return ``{"recipes": [...], "stats": {...}}``.
 
@@ -75,11 +76,15 @@ def recommend_safe_recipes(
 
     safe, rejected = _reject_allergens(recipes, allergies, ingredient_names)
     texts = sample_texts + [_ingredients(row) for row in safe]
-    vectors, backend = vectorizer.encode_texts(texts, settings, model)
-    profile = vectorizer.centroid(vectors[: len(sample_texts)])
+    # One encoder for the whole request: the pipeline does not know whether it is
+    # SBERT, TF-IDF or the bag-of-lemmas fallback (practice 6, variant 5).
+    vector_encoder = encoder or vectorizer.encoder_for(settings, model)
+    vectors = vector_encoder.encode(texts)
+    profile = vector_encoder.centroid(vectors[: len(sample_texts)])
     recipe_vectors = vectors[len(sample_texts) :]
+    backend = vector_encoder.name
 
-    nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours)
+    nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours, metric=vector_encoder.similarity)
     scored: list[ScoredRecipe] = []
     for index, similarity in nearest:
         row = safe[index]
