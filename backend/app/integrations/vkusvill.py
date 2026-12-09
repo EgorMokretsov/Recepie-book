@@ -21,6 +21,8 @@ import urllib.error
 import urllib.request
 from typing import Callable, Sequence
 
+from ..ports import CatalogError
+
 logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -30,7 +32,7 @@ SEARCH_CACHE_TTL_SECONDS = 600
 Opener = Callable[..., object]
 
 
-class VkusvillError(RuntimeError):
+class VkusvillError(CatalogError):
     """The MCP server answered with an error or with something that is not JSON."""
 
 

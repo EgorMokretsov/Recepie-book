@@ -1,9 +1,10 @@
 """``POST /cart_link``: the Vkusvill cart of the missing ingredients (sprint 5, task 5).
 
-The external MCP server is never called here: the tests replace ``VkusvillClient`` with a
-fake, the same approach the importer uses for its network seam.  That keeps the run
-offline and deterministic while still checking the whole path — recipe, fridge, matching,
-quantities, link and error answers.
+The external MCP server is never called here: the tests replace the catalog adapter at the
+composition root with a fake, the same approach the importer uses for its network seam.
+The service itself depends on the ``ProductCatalog`` port, so the fake needs no MCP
+knowledge.  That keeps the run offline and deterministic while still checking the whole
+path: recipe, fridge, matching, quantities, link and error answers.
 """
 
 from __future__ import annotations
@@ -13,8 +14,8 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.api import cart as cart_api
 from app.integrations.vkusvill import VkusvillError
-from app.services import cart_service
 
 TOMORROW = date.today() + timedelta(days=1)
 
@@ -83,11 +84,11 @@ class FakeClient:
 
 @pytest.fixture()
 def fake_client(monkeypatch):
-    """Replace the MCP client of the service and reset its state."""
+    """Replace the catalog adapter of the composition root and reset its state."""
     FakeClient.calls = []
     FakeClient.fail = None
     FakeClient.mode = "normal"
-    monkeypatch.setattr(cart_service, "VkusvillClient", FakeClient)
+    monkeypatch.setattr(cart_api, "VkusvillClient", FakeClient)
     return FakeClient
 
 

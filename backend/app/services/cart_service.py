@@ -21,10 +21,10 @@ from typing import Sequence
 from ..config import Settings
 from ..db import Database
 from ..errors import BadGateway, NotFound, ServiceUnavailable
-from ..integrations.vkusvill import VkusvillClient, VkusvillError
 from ..ml.preprocessing import lemmatize_terms
 from ..models import fridge as fridge_model
 from ..models import recipes as recipes_model
+from ..ports import CatalogError, ProductCatalog
 from ..validation import optional_int_in_range, require_positive_int
 from .missing_ingredients import fridge_lemmas
 
@@ -44,9 +44,13 @@ def build_cart(
     payload: dict,
     settings: Settings,
     *,
-    client: VkusvillClient | None = None,
+    catalog: ProductCatalog,
 ) -> dict:
-    """Return the Vkusvill cart link and the matched/unmatched ingredients."""
+    """Return the cart link and the matched/unmatched ingredients.
+
+    The service depends on the :class:`ProductCatalog` port only; the concrete adapter
+    (Vkusvill MCP) is chosen by the composition root, ``app/api/cart.py``.
+    """
     if not settings.vkusvill_enabled:
         raise ServiceUnavailable("Integration with Vkusvill is disabled")
 
@@ -73,14 +77,13 @@ def build_cart(
             "unmatched": [],
         }
 
-    mcp = client or VkusvillClient(settings.vkusvill_mcp_url, timeout=settings.vkusvill_mcp_timeout)
     matched: list[dict] = []
     unmatched: list[str] = []
     products: list[dict] = []
     for item in missing[:MAX_CART_INGREDIENTS]:
         try:
-            found = mcp.search(str(item["name"]), limit=3)
-        except VkusvillError as exc:
+            found = catalog.search(str(item["name"]), limit=3)
+        except CatalogError as exc:
             raise BadGateway("Vkusvill MCP did not answer the search") from exc
         product = _best_match(str(item["name"]), found)
         if product is None:
@@ -111,8 +114,8 @@ def build_cart(
         }
 
     try:
-        link = mcp.cart_link(products)
-    except VkusvillError as exc:
+        link = catalog.cart_link(products)
+    except CatalogError as exc:
         raise BadGateway("Vkusvill MCP did not create the cart") from exc
 
     logger.info(
