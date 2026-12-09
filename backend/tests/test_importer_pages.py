@@ -413,7 +413,7 @@ def test_enrich_stops_after_repeated_page_failures(db, tmp_path) -> None:
     def opener(url, *, timeout):
         raise PageError(f"{url}: network is down")
 
-    stats = enrich_recipes(db, cache_dir=tmp_path, delay=0.0, opener=opener)
+    stats = enrich_recipes(db, EnrichOptions(cache_dir=tmp_path, delay=0.0, opener=opener))
 
     assert stats.candidates == 4
     assert stats.failed == 3
