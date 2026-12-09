@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 
 import { ApiError } from '../api/client';
 import { addFavorite, listFavorites, removeFavorite } from '../api/favorites';
+import { cancelTimer, listActiveTimers, startTimer } from '../api/timers';
+import type { ActiveTimersResponse } from '../api/timers';
 import { listFridgeItems } from '../api/fridge';
 import { getRating, rateRecipe, removeRating } from '../api/ratings';
 import type { RatingValue } from '../api/ratings';
@@ -14,6 +16,8 @@ import IngredientsCard from '../components/recipe/IngredientsCard';
 import NutritionCard from '../components/recipe/NutritionCard';
 import PortionControl from '../components/recipe/PortionControl';
 import RatingButtons from '../components/recipe/RatingButtons';
+import TimerDialog from '../components/recipe/TimerDialog';
+import TimersPanel from '../components/recipe/TimersPanel';
 import RecipeHero from '../components/recipe/RecipeHero';
 import StepsList from '../components/recipe/StepsList';
 import { scaleNutrition, scaleQuantity } from '../components/recipe/portions';
@@ -112,6 +116,12 @@ export default function RecipePage() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
+  const [timers, setTimers] = useState<ActiveTimersResponse | null>(null);
+  const [timersError, setTimersError] = useState<string | null>(null);
+  const [timerBusyId, setTimerBusyId] = useState<number | null>(null);
+  const [timerStep, setTimerStep] = useState<number | null>(null);
+  const [timerStartBusy, setTimerStartBusy] = useState(false);
+  const [timerStartError, setTimerStartError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(
@@ -220,6 +230,84 @@ export default function RecipePage() {
       });
     return () => controller.abort();
   }, [logout, recipeId, reloadKey, token]);
+
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+    const controller = new AbortController();
+    listActiveTimers(token, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setTimers(data);
+          setTimersError(null);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (cause instanceof ApiError && cause.status === 401) {
+          logout();
+          return;
+        }
+        setTimersError('Не удалось загрузить таймеры.');
+      });
+    return () => controller.abort();
+  }, [logout, token]);
+
+  const handleTimerStart = async (minutes: number, label: string) => {
+    const id = Number(recipeId);
+    if (!token || !Number.isSafeInteger(id) || id <= 0) {
+      return;
+    }
+    setTimerStartBusy(true);
+    setTimerStartError(null);
+    try {
+      const created = await startTimer(token, {
+        recipe_id: id,
+        duration_seconds: minutes * 60,
+        label,
+      });
+      setTimers((current) => ({
+        server_time: created.server_time,
+        timers: [...(current?.timers ?? []), created.timer],
+      }));
+      setTimerStep(null);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        return;
+      }
+      setTimerStartError('Не удалось запустить таймер. Попробуйте ещё раз.');
+    } finally {
+      setTimerStartBusy(false);
+    }
+  };
+
+  const handleTimerCancel = async (timerId: number) => {
+    if (!token) {
+      return;
+    }
+    setTimerBusyId(timerId);
+    setTimersError(null);
+    try {
+      await cancelTimer(token, timerId);
+      setTimers((current) =>
+        current === null
+          ? current
+          : { ...current, timers: current.timers.filter((timer) => timer.id !== timerId) },
+      );
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        return;
+      }
+      setTimersError('Не удалось остановить таймер.');
+    } finally {
+      setTimerBusyId(null);
+    }
+  };
 
   const handleRatingChange = async (value: RatingValue) => {
     const id = Number(recipeId);
@@ -369,6 +457,27 @@ export default function RecipePage() {
         onChange={(value) => void handleRatingChange(value)}
       />
 
+      <TimersPanel
+        timers={timers?.timers ?? []}
+        serverTime={timers?.server_time ?? null}
+        error={timersError}
+        busyId={timerBusyId}
+        onCancel={(timerId) => void handleTimerCancel(timerId)}
+      />
+
+      {timerStep !== null ? (
+        <TimerDialog
+          stepNumber={timerStep}
+          busy={timerStartBusy}
+          error={timerStartError}
+          onStart={(minutes, label) => void handleTimerStart(minutes, label)}
+          onClose={() => {
+            setTimerStep(null);
+            setTimerStartError(null);
+          }}
+        />
+      ) : null}
+
       {fridgeWarning ? <p className={styles.warning}>{fridgeWarning}</p> : null}
 
       <div className={styles.content}>
@@ -389,7 +498,15 @@ export default function RecipePage() {
             servings={selectedServings}
           />
         </div>
-        <StepsList steps={view.steps} sourceUrl={view.sourceUrl} sourceLabel={view.sourceLabel} />
+        <StepsList
+          steps={view.steps}
+          sourceUrl={view.sourceUrl}
+          sourceLabel={view.sourceLabel}
+          onStartTimer={(stepNumber) => {
+            setTimerStartError(null);
+            setTimerStep(stepNumber);
+          }}
+        />
       </div>
     </div>
   );

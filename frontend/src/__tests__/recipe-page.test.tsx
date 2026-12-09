@@ -80,6 +80,9 @@ function mockFetch(recipe: RecipeDto = RECIPE, fridge: unknown[] = FRIDGE) {
     if (url.includes('/recipes/42')) {
       return jsonResponse(recipe);
     }
+    if (url.includes('/timers/active')) {
+      return jsonResponse({ server_time: '2026-12-09T10:00:00+00:00', timers: [] });
+    }
     if (url.includes('/profile/fridge')) {
       return jsonResponse(fridge);
     }
