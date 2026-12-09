@@ -67,6 +67,8 @@ EXPECTED_COLUMNS = {
         "servings": ("integer", None),
         "parsed_at": ("timestamp with time zone", None),
         "parser_version": ("character varying", 20),
+        # Sprint 5, task 6: the owner of a user recipe; NULL for imported recipes.
+        "owner_id": ("integer", None),
         "created_at": ("timestamp without time zone", None),
         "updated_at": ("timestamp without time zone", None),
     },
@@ -194,6 +196,7 @@ EXPECTED_FOREIGN_KEYS = {
     ("fridge_item_audit", "user_id"): ("users", "id", "CASCADE"),
     ("timers", "user_id"): ("users", "id", "CASCADE"),
     ("timers", "recipe_id"): ("recipes", "id", "CASCADE"),
+    ("recipes", "owner_id"): ("users", "id", "CASCADE"),
     ("recipe_ratings", "user_id"): ("users", "id", "CASCADE"),
     ("recipe_ratings", "recipe_id"): ("recipes", "id", "CASCADE"),
     ("recipe_steps", "recipe_id"): ("recipes", "id", "CASCADE"),

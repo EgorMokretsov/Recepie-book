@@ -65,6 +65,10 @@ CREATE TABLE IF NOT EXISTS recipes (
     -- recipe page was never parsed"; parser_version lets a new parser re-run by version.
     parsed_at        timestamptz,
     parser_version   varchar(20),
+    -- Owner of a recipe created by a user (sprint 5, task 6). NULL for imported and
+    -- legacy manual recipes: they are the shared catalogue nobody can edit through
+    -- /profile/recipes.
+    owner_id         integer      REFERENCES users (id) ON DELETE CASCADE,
     created_at       timestamp    NOT NULL DEFAULT current_timestamp,
     -- Maintained by the recipes_updated_at_trigger below, so every writer
     -- (API, parser, psql shell) leaves the same value.
@@ -73,6 +77,9 @@ CREATE TABLE IF NOT EXISTS recipes (
 );
 
 CREATE INDEX IF NOT EXISTS recipes_recipe_name_idx ON recipes (recipe_name);
+
+-- The list behind GET /profile/recipes: own recipes of one user.
+CREATE INDEX IF NOT EXISTS recipes_owner_idx ON recipes (owner_id);
 
 -- Ingredients of a recipe, one row per ingredient. The povarenok dataset stores
 -- them as a dict {"Яйцо куриное": "5 шт", ...}: the key becomes ingredient_name,

@@ -9,6 +9,7 @@ import AuthLayout from './components/layout/AuthLayout';
 import FavoritesPage from './pages/FavoritesPage';
 import FridgePage from './pages/FridgePage';
 import LoginPage from './pages/LoginPage';
+import MyRecipesPage from './pages/MyRecipesPage';
 import NotFoundPage from './pages/NotFoundPage';
 import PreferencesPage from './pages/PreferencesPage';
 import RecommendationsPage from './pages/RecommendationsPage';
@@ -44,6 +45,7 @@ export default function App() {
               <Route path={ROUTES.recommendations} element={<RecommendationsPage />} />
               <Route path={ROUTES.search} element={<SearchPage />} />
               <Route path={ROUTES.favorites} element={<FavoritesPage />} />
+              <Route path={ROUTES.myRecipes} element={<MyRecipesPage />} />
               <Route path={ROUTES.preferences} element={<PreferencesPage />} />
               <Route path={ROUTES.notFound} element={<NotFoundPage />} />
             </Route>
