@@ -41,6 +41,8 @@ export interface RecipeDto {
   servings: number | null;
   steps: RecipeStepDto[];
   nutrition: RecipeNutritionDto | null;
+  /** Filled only by `/recommend_recipes` and `/suggest_recipes` (openapi.yaml). */
+  missing_ingredients?: string[];
 }
 
 /** `GET /recipes/{id}`: the card of one recipe. */

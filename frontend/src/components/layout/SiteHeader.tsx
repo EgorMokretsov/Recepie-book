@@ -47,6 +47,9 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
               <NavLink to={ROUTES.fridge} className={styles.navItem}>
                 Мой холодильник
               </NavLink>
+              <NavLink to={ROUTES.recommendations} className={styles.navItem}>
+                Рекомендации
+              </NavLink>
               <NavLink to={ROUTES.preferences} className={styles.navItem}>
                 Предпочтения
               </NavLink>

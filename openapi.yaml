@@ -1400,6 +1400,17 @@ components:
             $ref: '#/components/schemas/RecipeStep'
         nutrition:
           $ref: '#/components/schemas/RecipeNutrition'
+        missing_ingredients:
+          type: array
+          description: >
+            Ингредиенты рецепта, которых нет в холодильнике пользователя. Поле
+            заполняется только в ответах GET /recommend_recipes и
+            GET /suggest_recipes — экран показывает «докупить» рядом с карточкой.
+            В остальных ответах поле отсутствует. Сопоставление идёт по леммам,
+            как в фильтре аллергенов, поэтому «молоко» в холодильнике покрывает
+            «Молоко 3,2%» в рецепте.
+          items:
+            type: string
 
     RecipeInput:
       type: object
