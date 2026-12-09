@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from ..db import Database
 from ..errors import NotFound
+from ..events import publish
 from ..models import ratings as ratings_model
 from ..models import recipes as recipes_model
 from ..serializers import iso_datetime
@@ -31,6 +32,7 @@ def rate_recipe(db: Database, user_id: int, recipe_id: int, payload: dict) -> di
     if recipes_model.get_recipe(db, recipe_id) is None:
         raise NotFound(f"Recipe {recipe_id} not found")
     row = ratings_model.upsert_rating(db, user_id, recipe_id, value)
+    publish("recipe.rated", user_id=user_id, recipe_id=recipe_id, value=value)
     return {
         "message": f"Recipe {recipe_id} rated as {value}",
         "recipe_id": recipe_id,
@@ -47,6 +49,7 @@ def remove_rating(db: Database, user_id: int, recipe_id: int) -> dict:
     """
     if not ratings_model.remove_rating(db, user_id, recipe_id):
         raise NotFound(f"Recipe {recipe_id} has no rating of this user")
+    publish("recipe.rating_removed", user_id=user_id, recipe_id=recipe_id)
     return {"message": f"Rating of recipe {recipe_id} removed"}
 
 

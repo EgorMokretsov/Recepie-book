@@ -14,6 +14,7 @@ import jwt
 from flask import current_app, g, request
 
 from .config import Settings
+from .context import get_service
 from .errors import TooManyRequests, Unauthorized
 
 logger = logging.getLogger(__name__)
@@ -126,7 +127,7 @@ def rate_limit(bucket: str) -> Callable[[F], F]:
         @wraps(view)
         def wrapper(*args, **kwargs):
             settings = get_settings()
-            limiter = current_app.extensions.get("rate_limiter")
+            limiter = get_service("rate_limiter")
             if settings.rate_limit_enabled and limiter is not None:
                 limiter.check(f"{bucket}:{_client_key()}")
             return view(*args, **kwargs)

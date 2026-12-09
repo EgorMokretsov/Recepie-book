@@ -15,6 +15,7 @@ from flask import Flask
 
 from app import create_app
 from app.config import Settings
+from app.context import get_db
 
 TEST_JWT_SECRET = "test-jwt-secret-not-for-production-use"
 DEFAULT_PASSWORD = "sup3r-secret-password"
@@ -85,7 +86,7 @@ def db_app_factory(database_url):
             }
         )
         application = create_app(settings)
-        with application.extensions["db"].cursor() as cur:
+        with get_db(application).cursor() as cur:
             cur.execute(TRUNCATE_STATEMENT)
         applications.append(application)
         return application
@@ -94,7 +95,7 @@ def db_app_factory(database_url):
         yield _build
     finally:
         for application in applications:
-            application.extensions["db"].reset_pool()
+            get_db(application).reset_pool()
 
 
 @pytest.fixture()
@@ -112,7 +113,7 @@ def db_client(db_app):
 @pytest.fixture()
 def db(db_app):
     """Database facade of the database-backed application (for SQL assertions)."""
-    return db_app.extensions["db"]
+    return get_db(db_app)
 
 
 @pytest.fixture()
