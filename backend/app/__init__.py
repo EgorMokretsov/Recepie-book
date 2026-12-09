@@ -16,6 +16,7 @@ from .config import Settings
 from .context import get_db, get_settings
 from .db import Database
 from .errors import ApiError, register_error_handlers
+from .events import build_event_bus
 from .locator import ServiceLocator
 from .security import InMemoryRateLimiter
 
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> Flask:
             app.config["SETTINGS"].db_connect_timeout,
         ),
     )
+    services.register("events", build_event_bus())
     services.register(
         "rate_limiter",
         InMemoryRateLimiter(
