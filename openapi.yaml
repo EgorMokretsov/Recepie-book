@@ -458,6 +458,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /cart_link:
+    post:
+      tags: [Cart]
+      summary: Собрать корзину ВкусВилл с недостающими продуктами
+      description: >
+        Берёт рецепт, отбрасывает ингредиенты, которые уже есть в холодильнике, ищет
+        остальные через официальный MCP-сервер ВкусВилл и возвращает ссылку на готовую
+        корзину. Заказ не оформляется: пользователь сам решает, переходить ли по ссылке.
+        Интеграция включается переменной VKUSVILL_MCP_ENABLED; пока она выключена, адрес
+        отвечает 503. Ошибка внешнего сервиса — 502, частичное совпадение продуктов
+        возвращается в matched, ненайденные — в unmatched.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartLinkInput'
+      responses:
+        '200':
+          description: Корзина собрана (link = null, если добавить нечего)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartLinkResponse'
+        '400':
+          description: Тело не объект, recipe_id не положительное целое или servings вне 1–100
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Рецепт с таким id не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: MCP-сервер ВкусВилл не ответил или ответил ошибкой
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Интеграция с ВкусВилл выключена в настройках
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /favorite_recipes:
     get:
       tags: [Favorites]
@@ -1563,6 +1620,67 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Recipe'
+
+    CartLinkInput:
+      type: object
+      required: [recipe_id]
+      properties:
+        recipe_id:
+          type: integer
+          minimum: 1
+          description: Рецепт, для которого собирается корзина (recipes.id).
+        servings:
+          type: integer
+          minimum: 1
+          maximum: 100
+          nullable: true
+          description: >
+            На сколько порций считать недостающие продукты. Без значения количества
+            берутся как в рецепте.
+
+    CartItem:
+      type: object
+      required: [ingredient, product_id, product_name, price, url, quantity]
+      properties:
+        ingredient:
+          type: string
+          description: Ингредиент рецепта, который закрывает товар.
+        product_id:
+          type: integer
+          description: id товара ВкусВилл (vkusvill_products_search).
+        product_name:
+          type: string
+        price:
+          type: number
+          nullable: true
+          description: Текущая цена товара, если сервис её вернул.
+        url:
+          type: string
+          nullable: true
+          description: Ссылка на карточку товара, если сервис её вернул.
+        quantity:
+          type: number
+          description: Количество упаковок; 1, если вес упаковки неизвестен.
+
+    CartLinkResponse:
+      type: object
+      required: [message, link, matched, unmatched]
+      properties:
+        message:
+          type: string
+        link:
+          type: string
+          nullable: true
+          description: Ссылка на корзину ВкусВилл; null, если добавить нечего.
+        matched:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        unmatched:
+          type: array
+          description: Ингредиенты, для которых товар не нашёлся.
+          items:
+            type: string
 
     TimerInput:
       type: object

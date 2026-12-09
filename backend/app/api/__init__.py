@@ -6,6 +6,7 @@ from flask import Flask
 
 from . import (
     auth,
+    cart,
     favorites,
     fridge,
     notifications,
@@ -20,6 +21,7 @@ from . import (
 BLUEPRINTS = (
     system.bp,
     auth.bp,
+    cart.bp,
     users.bp,
     recipes.bp,
     favorites.bp,

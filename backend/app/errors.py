@@ -57,6 +57,20 @@ class TooManyRequests(ApiError):
     default_message = "Too many requests"
 
 
+class BadGateway(ApiError):
+    """502 — an upstream service (Vkusvill MCP) failed or answered garbage."""
+
+    status_code = 502
+    default_message = "Upstream service failed"
+
+
+class ServiceUnavailable(ApiError):
+    """503 — the feature is switched off in the settings."""
+
+    status_code = 503
+    default_message = "Service is unavailable"
+
+
 class DatabaseUnavailable(ApiError):
     """503 — the database cannot serve the request."""
 

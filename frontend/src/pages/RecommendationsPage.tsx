@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { buildCart } from '../api/cart';
+import type { CartLinkResponse } from '../api/cart';
 import { ApiError } from '../api/client';
 import { getRecommendations } from '../api/recommendations';
 import type { RecommendationResponse } from '../api/recommendations';
@@ -29,6 +31,8 @@ export default function RecommendationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [cartBusyId, setCartBusyId] = useState<number | null>(null);
+  const [carts, setCarts] = useState<Record<number, CartLinkResponse | string>>({});
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -70,6 +74,35 @@ export default function RecommendationsPage() {
     };
   }, [load, reloadKey]);
 
+  const handleCart = async (recipeId: number) => {
+    if (!token) {
+      return;
+    }
+    setCartBusyId(recipeId);
+    setCarts((current) => {
+      const next = { ...current };
+      delete next[recipeId];
+      return next;
+    });
+    try {
+      const answer = await buildCart(token, { recipe_id: recipeId });
+      setCarts((current) => ({ ...current, [recipeId]: answer }));
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        return;
+      }
+      const message =
+        cause instanceof ApiError && cause.status === 503
+          ? 'Интеграция с ВкусВилл выключена на этом стенде.'
+          : cause instanceof ApiError && cause.status === 502
+            ? 'ВкусВилл сейчас не отвечает. Попробуйте позже.'
+            : 'Не удалось собрать корзину.';
+      setCarts((current) => ({ ...current, [recipeId]: message }));
+    } finally {
+      setCartBusyId(null);
+    }
+  };
   if (!token) {
     return null;
   }
@@ -162,6 +195,54 @@ export default function RecommendationsPage() {
                     </ul>
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  className={styles.cart}
+                  disabled={cartBusyId === recipe.id}
+                  onClick={() => void handleCart(recipe.id)}
+                >
+                  {cartBusyId === recipe.id ? 'Собираем корзину…' : 'Собрать корзину ВкусВилл'}
+                </button>
+
+                {carts[recipe.id] ? (
+                  typeof carts[recipe.id] === 'string' ? (
+                    <p className={styles.cartError} role="alert">
+                      {carts[recipe.id] as string}
+                    </p>
+                  ) : (
+                    <div className={styles.cartResult}>
+                      <p className={styles.cartMessage}>
+                        {(carts[recipe.id] as CartLinkResponse).message}
+                      </p>
+                      {(carts[recipe.id] as CartLinkResponse).matched.length > 0 ? (
+                        <ul className={styles.cartList}>
+                          {(carts[recipe.id] as CartLinkResponse).matched.map((item) => (
+                            <li key={item.ingredient}>
+                              {item.product_name}
+                              {item.quantity > 1 ? ` × ${item.quantity}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {(carts[recipe.id] as CartLinkResponse).unmatched.length > 0 ? (
+                        <p className={styles.cartUnmatched}>
+                          Не нашлось: {(carts[recipe.id] as CartLinkResponse).unmatched.join(', ')}
+                        </p>
+                      ) : null}
+                      {(carts[recipe.id] as CartLinkResponse).link ? (
+                        <a
+                          className={styles.cartLink}
+                          href={(carts[recipe.id] as CartLinkResponse).link as string}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                        >
+                          Открыть корзину ВкусВилл
+                        </a>
+                      ) : null}
+                    </div>
+                  )
+                ) : null}
 
                 <Link to={recipePath(recipe.id)} className={styles.open}>
                   Открыть рецепт
