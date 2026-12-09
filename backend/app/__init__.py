@@ -16,6 +16,7 @@ from .config import Settings
 from .context import get_db, get_settings
 from .db import Database
 from .errors import ApiError, register_error_handlers
+from .locator import ServiceLocator
 from .security import InMemoryRateLimiter
 
 __all__ = ["create_app", "get_db", "get_settings"]
@@ -32,16 +33,25 @@ def create_app(settings: Settings | None = None) -> Flask:
     _configure_logging(app.config["SETTINGS"])
     CORS(app, resources={r"/*": {"origins": app.config["SETTINGS"].cors_origins}})
 
-    app.extensions["db"] = Database(
-        app.config["SETTINGS"].database_url,
-        app.config["SETTINGS"].db_pool_min,
-        app.config["SETTINGS"].db_pool_max,
-        app.config["SETTINGS"].db_connect_timeout,
+    services = ServiceLocator()
+    services.register("settings", app.config["SETTINGS"])
+    services.register(
+        "db",
+        Database(
+            app.config["SETTINGS"].database_url,
+            app.config["SETTINGS"].db_pool_min,
+            app.config["SETTINGS"].db_pool_max,
+            app.config["SETTINGS"].db_connect_timeout,
+        ),
     )
-    app.extensions["rate_limiter"] = InMemoryRateLimiter(
-        app.config["SETTINGS"].rate_limit_max_requests,
-        app.config["SETTINGS"].rate_limit_window_seconds,
+    services.register(
+        "rate_limiter",
+        InMemoryRateLimiter(
+            app.config["SETTINGS"].rate_limit_max_requests,
+            app.config["SETTINGS"].rate_limit_window_seconds,
+        ),
     )
+    app.extensions["services"] = services
 
     register_error_handlers(app)
     register_blueprints(app)

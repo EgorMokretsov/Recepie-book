@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from app.context import get_db
 from app.integrations.vkusvill import VkusvillClient, VkusvillError
 from app.ports import CatalogError, ProductCatalog
 from app.services import cart_service
@@ -65,7 +66,7 @@ def test_build_cart_works_with_any_catalog(db_app_factory) -> None:
 
     catalog = InMemoryCatalog()
     answer = cart_service.build_cart(
-        app.extensions["db"],
+        get_db(app),
         user_id,
         {"recipe_id": recipe_id},
         app.config["SETTINGS"],
