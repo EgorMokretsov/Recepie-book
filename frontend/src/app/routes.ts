@@ -14,6 +14,7 @@ export const ROUTES = {
   preferences: '/preferences',
   search: '/search',
   favorites: '/favorites',
+  myRecipes: '/my-recipes',
   notFound: '*',
 } as const;
 

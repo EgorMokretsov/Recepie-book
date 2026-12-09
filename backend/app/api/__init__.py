@@ -15,6 +15,7 @@ from . import (
     recipes,
     system,
     timers,
+    user_recipes,
     users,
 )
 
@@ -30,6 +31,7 @@ BLUEPRINTS = (
     notifications.bp,
     recommendations.bp,
     timers.bp,
+    user_recipes.bp,
 )
 
 

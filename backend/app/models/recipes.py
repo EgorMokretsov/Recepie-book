@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Any, Sequence
 
 from ..db import Database
 
@@ -119,6 +119,118 @@ def update_recipe(db: Database, recipe_id: int, data: dict) -> bool:
 def delete_recipe(db: Database, recipe_id: int) -> bool:
     """Delete a recipe; ``False`` when the recipe does not exist."""
     return db.execute("DELETE FROM recipes WHERE id = %s", (recipe_id,)) > 0
+
+
+# ---------------------------------------------------------------------------
+# User recipes (sprint 5, task 6): recipes with an owner (recipes.owner_id)
+# ---------------------------------------------------------------------------
+
+INSERT_USER_RECIPE_SQL = """
+    INSERT INTO recipes
+        (recipe_name, ingredients, instruction, difficulty_level,
+         cooking_time_minutes, servings, owner_id)
+    VALUES (%s, %s, %s, %s, %s, %s, %s)
+    RETURNING id
+"""
+
+INSERT_INGREDIENT_SQL = """
+    INSERT INTO recipe_ingredients
+        (recipe_id, ingredient_name, quantity_text, quantity_value, quantity_unit, sort_order)
+    VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+UPDATE_USER_RECIPE_SQL = """
+    UPDATE recipes
+    SET recipe_name = %s, ingredients = %s, instruction = %s, difficulty_level = %s,
+        cooking_time_minutes = %s, servings = %s
+    WHERE id = %s AND owner_id = %s
+"""
+
+
+def _insert_ingredients(cur: Any, recipe_id: int, ingredients: Sequence[dict]) -> None:
+    """Write the ``recipe_ingredients`` rows of a user recipe in one transaction."""
+    if not ingredients:
+        return
+    cur.executemany(
+        INSERT_INGREDIENT_SQL,
+        [
+            (
+                recipe_id,
+                item["name"],
+                item.get("quantity_text"),
+                item.get("grams"),
+                "г" if item.get("grams") is not None else None,
+                item.get("sort_order", 0),
+            )
+            for item in ingredients
+        ],
+    )
+
+
+def create_user_recipe(db: Database, owner_id: int, data: dict, ingredients: Sequence[dict]) -> int:
+    """Insert an owned recipe with its gram-based ingredients and return its id."""
+    params = (
+        data["name"],
+        data["ingredients"],
+        data["instructions"],
+        data["difficulty_level"],
+        data["cooking_time_minutes"],
+        data["servings"],
+        owner_id,
+    )
+    with db.cursor() as cur:
+        cur.execute(INSERT_USER_RECIPE_SQL, params)
+        row = cur.fetchone()
+        assert row is not None
+        recipe_id = int(row["id"])
+        _insert_ingredients(cur, recipe_id, ingredients)
+    return recipe_id
+
+
+def get_owned_recipe(db: Database, recipe_id: int, owner_id: int) -> dict | None:
+    """Return a recipe of ``owner_id`` or ``None`` (a foreign recipe is invisible)."""
+    sql = f"SELECT {RECIPE_COLUMNS} FROM recipes WHERE id = %s AND owner_id = %s"
+    return db.fetch_one(sql, (recipe_id, owner_id))
+
+
+def list_user_recipes(db: Database, owner_id: int, *, limit: int, offset: int) -> list[dict]:
+    """Return one page of own recipes, newest first."""
+    sql = (
+        f"SELECT {RECIPE_COLUMNS} FROM recipes WHERE owner_id = %s "
+        "ORDER BY id DESC LIMIT %s OFFSET %s"
+    )
+    return db.fetch_all(sql, (owner_id, limit, offset))
+
+
+def update_user_recipe(
+    db: Database, recipe_id: int, owner_id: int, data: dict, ingredients: Sequence[dict]
+) -> bool:
+    """Replace an owned recipe and its ingredients; ``False`` when it is not the owner's."""
+    params = (
+        data["name"],
+        data["ingredients"],
+        data["instructions"],
+        data["difficulty_level"],
+        data["cooking_time_minutes"],
+        data["servings"],
+        recipe_id,
+        owner_id,
+    )
+    with db.cursor() as cur:
+        cur.execute(UPDATE_USER_RECIPE_SQL, params)
+        if cur.rowcount == 0:
+            return False
+        # The ingredient list is replaced as a whole: the gram values are the source of
+        # truth of an owned recipe, so a merge would leave stale rows behind.
+        cur.execute("DELETE FROM recipe_ingredients WHERE recipe_id = %s", (recipe_id,))
+        _insert_ingredients(cur, recipe_id, ingredients)
+    return True
+
+
+def delete_user_recipe(db: Database, recipe_id: int, owner_id: int) -> bool:
+    """Delete an owned recipe; ``False`` when it does not belong to ``owner_id``."""
+    sql = "DELETE FROM recipes WHERE id = %s AND owner_id = %s"
+    return db.execute(sql, (recipe_id, owner_id)) > 0
 
 
 def find_recipes_with_ingredients(

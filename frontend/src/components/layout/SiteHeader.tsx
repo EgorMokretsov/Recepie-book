@@ -57,6 +57,9 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
               <NavLink to={ROUTES.favorites} className={styles.navItem}>
                 Избранное
               </NavLink>
+              <NavLink to={ROUTES.myRecipes} className={styles.navItem}>
+                Мои рецепты
+              </NavLink>
             </nav>
             <div className={styles.user}>
               <span className={styles.userName} title={displayName}>
