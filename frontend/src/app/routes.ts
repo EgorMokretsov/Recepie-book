@@ -10,6 +10,7 @@ export const ROUTES = {
   login: '/login',
   recipe: '/recipes/:recipeId',
   fridge: '/fridge',
+  preferences: '/preferences',
   notFound: '*',
 } as const;
 

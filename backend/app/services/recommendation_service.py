@@ -10,6 +10,7 @@ from ..db import Database
 from ..errors import Unauthorized
 from ..models import fridge as fridge_model
 from ..models import generated as generated_model
+from ..models import ratings as ratings_model
 from ..models import recipes as recipes_model
 from ..models import users as users_model
 from ..validation import has_any_term, parse_terms
@@ -19,6 +20,10 @@ from .recipe_presenter import present_recipes
 logger = logging.getLogger(__name__)
 
 PREFERENCE_BONUS = 0.2
+# A like is a stronger signal than a keyword match: it moves the recipe above an
+# equally covered candidate.  A dislike removes the recipe from the answer entirely
+# (sprint 5, task 1).
+RATING_BONUS = 0.3
 EMBEDDING_ERRORS = (ImportError, OSError, RuntimeError, ValueError)
 # A broken model artifact or an unexpected vector shape must not take the endpoint down:
 # the baseline scorer below is the graceful-degradation path.
@@ -83,8 +88,23 @@ def recommend_recipes(db: Database, user_id: int, settings: Settings) -> dict:
     if not candidates:
         return {"message": "No recipes match your allergies", "recipes": []}
 
+    # Ratings of the token owner: a disliked recipe is not offered again, a liked one
+    # gets a bonus in the baseline ranking.
+    liked_ids = set(ratings_model.ids_by_value(db, user_id, "like"))
+    disliked_ids = set(ratings_model.ids_by_value(db, user_id, "dislike"))
+    candidates = [row for row in candidates if int(row["id"]) not in disliked_ids]
+    if not candidates:
+        return {
+            "message": "Every recipe matching your fridge is rated as disliked",
+            "recipes": [],
+        }
+
     product_names = [row["product_name"] for row in items]
     scores = _score_candidates(candidates, product_names, preferences, settings)
+    scores = [
+        score + (RATING_BONUS if int(row["id"]) in liked_ids else 0.0)
+        for row, score in zip(candidates, scores)
+    ]
     ranked = sorted(zip(candidates, scores), key=lambda pair: pair[1], reverse=True)
     matched = [(row, score) for row, score in ranked if score > 0]
     if not matched:

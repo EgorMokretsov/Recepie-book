@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 
 import { ApiError } from '../api/client';
 import { listFridgeItems } from '../api/fridge';
+import { getRating, rateRecipe, removeRating } from '../api/ratings';
+import type { RatingValue } from '../api/ratings';
 import { getRecipe } from '../api/recipes';
 import type { RecipeDto } from '../api/recipes';
 import { useAuth } from '../auth/AuthContext';
@@ -10,6 +12,7 @@ import Breadcrumbs from '../components/recipe/Breadcrumbs';
 import IngredientsCard from '../components/recipe/IngredientsCard';
 import NutritionCard from '../components/recipe/NutritionCard';
 import PortionControl from '../components/recipe/PortionControl';
+import RatingButtons from '../components/recipe/RatingButtons';
 import RecipeHero from '../components/recipe/RecipeHero';
 import StepsList from '../components/recipe/StepsList';
 import { scaleNutrition, scaleQuantity } from '../components/recipe/portions';
@@ -102,6 +105,9 @@ export default function RecipePage() {
   const [selectedServings, setSelectedServings] = useState(1);
   const [baseInput, setBaseInput] = useState('');
   const [servingsInput, setServingsInput] = useState('1');
+  const [rating, setRating] = useState<RatingValue | null>(null);
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingError, setRatingError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(
@@ -174,6 +180,54 @@ export default function RecipePage() {
       controller.abort();
     };
   }, [load, reloadKey]);
+
+  // The current decision is optional data: a failed request must not hide the recipe, so
+  // the error is swallowed and the buttons simply start without a pressed state.
+  useEffect(() => {
+    const id = Number(recipeId);
+    if (!token || !Number.isSafeInteger(id) || id <= 0) {
+      return;
+    }
+    const controller = new AbortController();
+    getRating(token, id, controller.signal)
+      .then((status) => {
+        if (!controller.signal.aborted) {
+          setRating(status.value);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof ApiError && cause.status === 401) {
+          logout();
+        }
+      });
+    return () => controller.abort();
+  }, [logout, recipeId, reloadKey, token]);
+
+  const handleRatingChange = async (value: RatingValue) => {
+    const id = Number(recipeId);
+    if (!token || !Number.isSafeInteger(id) || id <= 0) {
+      return;
+    }
+    setRatingBusy(true);
+    setRatingError(null);
+    try {
+      if (rating === value) {
+        await removeRating(token, id);
+        setRating(null);
+      } else {
+        const saved = await rateRecipe(token, id, value);
+        setRating(saved.value);
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        return;
+      }
+      setRatingError('Не удалось сохранить оценку. Попробуйте ещё раз.');
+    } finally {
+      setRatingBusy(false);
+    }
+  };
 
   const baseValid = baseServings !== null && baseServings > 0;
   const selectedValid = parsePositiveInt(servingsInput) !== null;
@@ -252,6 +306,13 @@ export default function RecipePage() {
     <div className={styles.page} data-recipe-id={recipeId}>
       <Breadcrumbs title={view.title} />
       <RecipeHero recipe={view} />
+
+      <RatingButtons
+        value={rating}
+        busy={ratingBusy}
+        error={ratingError}
+        onChange={(value) => void handleRatingChange(value)}
+      />
 
       {fridgeWarning ? <p className={styles.warning}>{fridgeWarning}</p> : null}
 

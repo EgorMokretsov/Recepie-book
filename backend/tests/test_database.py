@@ -39,6 +39,7 @@ EXPECTED_TABLES = frozenset(
         "fridge_item_versions",
         "fridge_item_audit",
         "timers",
+        "recipe_ratings",
     }
 )
 # ``character varying`` columns are compared as (data type, maximum length).
@@ -125,6 +126,14 @@ EXPECTED_COLUMNS = {
         "recipe_id": ("integer", None),
         "created_at": ("timestamp without time zone", None),
     },
+    "recipe_ratings": {
+        "id": ("integer", None),
+        "user_id": ("integer", None),
+        "recipe_id": ("integer", None),
+        # Sprint 5, task 1: "like" or "dislike", one row per user and recipe.
+        "value": ("character varying", 8),
+        "created_at": ("timestamp without time zone", None),
+    },
     "generated_recipes": {
         "id": ("integer", None),
         "user_id": ("integer", None),
@@ -168,6 +177,7 @@ EXPECTED_PRIMARY_KEYS = {
     "fridge_item_versions": {"id"},
     "fridge_item_audit": {"id"},
     "timers": {"id"},
+    "recipe_ratings": {"id"},
     "recipe_steps": {"id"},
     "recipe_nutrition": {"recipe_id"},
 }
@@ -184,6 +194,8 @@ EXPECTED_FOREIGN_KEYS = {
     ("fridge_item_audit", "user_id"): ("users", "id", "CASCADE"),
     ("timers", "user_id"): ("users", "id", "CASCADE"),
     ("timers", "recipe_id"): ("recipes", "id", "CASCADE"),
+    ("recipe_ratings", "user_id"): ("users", "id", "CASCADE"),
+    ("recipe_ratings", "recipe_id"): ("recipes", "id", "CASCADE"),
     ("recipe_steps", "recipe_id"): ("recipes", "id", "CASCADE"),
     ("recipe_nutrition", "recipe_id"): ("recipes", "id", "CASCADE"),
 }

@@ -20,7 +20,7 @@ TEST_JWT_SECRET = "test-jwt-secret-not-for-production-use"
 DEFAULT_PASSWORD = "sup3r-secret-password"
 TRUNCATE_STATEMENT = (
     "TRUNCATE users, recipes, recipe_ingredients, recipe_steps, recipe_nutrition, "
-    "fridge_items, favorite_recipes, timers, "
+    "fridge_items, favorite_recipes, recipe_ratings, timers, "
     "generated_recipes, user_allergy_preferences, fridge_item_versions, fridge_item_audit "
     "RESTART IDENTITY CASCADE"
 )
