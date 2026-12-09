@@ -65,6 +65,24 @@
   white-space: nowrap;
 }
 
+.timerButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.timerButton:hover {
+  background: var(--color-surface-muted);
+}
+
 .text {
   margin-top: var(--space-2);
   color: var(--color-muted);
