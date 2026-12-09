@@ -26,6 +26,7 @@ from ..models import fridge as fridge_model
 from ..models import recipes as recipes_model
 from ..ports import CatalogError, ProductCatalog
 from ..validation import optional_int_in_range, require_positive_int
+from .cart_builder import CartBuilder
 from .missing_ingredients import fridge_lemmas
 
 logger = logging.getLogger(__name__)
@@ -77,9 +78,7 @@ def build_cart(
             "unmatched": [],
         }
 
-    matched: list[dict] = []
-    unmatched: list[str] = []
-    products: list[dict] = []
+    builder = CartBuilder()
     for item in missing[:MAX_CART_INGREDIENTS]:
         try:
             found = catalog.search(str(item["name"]), limit=3)
@@ -87,50 +86,37 @@ def build_cart(
             raise BadGateway("Vkusvill MCP did not answer the search") from exc
         product = _best_match(str(item["name"]), found)
         if product is None:
-            unmatched.append(str(item["name"]))
+            builder.skip(str(item["name"]))
             continue
         quantity = _packages(_needed_grams(item, factor), _package_grams(product))
-        products.append({"id": product["id"], "q": quantity})
-        matched.append(
-            {
-                "ingredient": str(item["name"]),
-                "product_id": int(product["id"]),
-                "product_name": _clean_text(product.get("name")),
-                "price": _price(product),
-                "url": product.get("url"),
-                "quantity": quantity,
-            }
+        builder.add(
+            ingredient=str(item["name"]),
+            product_id=int(product["id"]),
+            product_name=_clean_text(product.get("name")),
+            quantity=quantity,
+            price=_price(product),
+            url=product.get("url"),
         )
 
     for item in missing[MAX_CART_INGREDIENTS:]:
-        unmatched.append(str(item["name"]))
+        builder.skip(str(item["name"]))
 
-    if not products:
-        return {
-            "message": "Vkusvill has no products for the missing ingredients",
-            "link": None,
-            "matched": [],
-            "unmatched": unmatched,
-        }
+    if not builder.products:
+        return builder.build()
 
     try:
-        link = catalog.cart_link(products)
+        builder.set_link(catalog.cart_link(builder.products))
     except CatalogError as exc:
         raise BadGateway("Vkusvill MCP did not create the cart") from exc
 
     logger.info(
         "Vkusvill cart for user %s: %s product(s), %s unmatched, recipe %s",
         user_id,
-        len(matched),
-        len(unmatched),
+        len(builder.matched),
+        len(builder.unmatched),
         recipe_id,
     )
-    return {
-        "message": f"Cart with {len(matched)} product(s) is ready",
-        "link": link,
-        "matched": matched,
-        "unmatched": unmatched,
-    }
+    return builder.build()
 
 
 def _servings_factor(recipe: dict, servings: int | None) -> float:
