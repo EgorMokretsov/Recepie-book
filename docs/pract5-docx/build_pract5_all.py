@@ -72,27 +72,106 @@ def between(text: str, start: str, end: str) -> str:
 
 
 def build_variant(variant: dict) -> Path:
+    """Each student gets a slightly different report structure and heading style."""
     report = ReportBuilder()
-    report.h1("1. Цель работы")
-    report.p(variant["goal"])
-    report.p(f"Вариант {variant['number']}. Разрешённые способы: {variant['allowed']}.")
+    number = variant["number"]
 
-    report.h1("2. Исходное состояние")
-    report.p(variant["before_text"])
-    report.code(variant["before_caption"], variant["before_code"])
+    if number == 1:
+        report.h1("1. Задача")
+        report.p(variant["goal"])
+        report.p(f"Разрешённые способы варианта: {variant['allowed']}")
+        report.h1("2. Код до")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h1("3. Код после")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.p(variant["why"])
+        report.p(variant["boundaries"])
+        report.h1("4. Проверка")
+        report.p(variant["tests"])
+        report.p(variant["debt"])
 
-    report.h1("3. Что изменено")
-    report.p(variant["after_text"])
-    report.code(variant["after_caption"], variant["after_code"])
-    report.p(variant["why"])
-    report.p(variant["boundaries"])
+    elif number == 4:
+        report.h1("Зачем это нужно")
+        report.p(variant["goal"])
+        report.p(f"В варианте разрешены: {variant['allowed']}")
+        report.h1("До и после")
+        report.h2("Код до")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h2("Код после")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.p(variant["why"])
+        report.p(variant["boundaries"])
+        report.h1("Проверка")
+        report.p(variant["tests"])
+        report.p(variant["debt"])
 
-    report.h1("4. Проверка и результат")
-    report.p(variant["tests"])
-    report.p(variant["debt"])
+    elif number == 5:
+        report.h1("1. Контекст")
+        report.p(variant["goal"])
+        report.p(f"Способы варианта: {variant['allowed']}")
+        report.h1("2. Дублирование")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h1("3. Общий каркас")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.p(variant["why"])
+        report.h1("4. Границы изменения")
+        report.p(variant["boundaries"])
+        report.h1("5. Проверка")
+        report.p(variant["tests"])
+        report.p(variant["debt"])
 
-    report.h1("5. Выводы")
-    report.numbered(variant["conclusions"])
+    elif number == 6:
+        report.h1("Проблема")
+        report.p(variant["goal"])
+        report.p(f"Разрешённые способы: {variant['allowed']}")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h1("Разделение")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.p(variant["why"])
+        report.p(variant["boundaries"])
+        report.h1("Что проверено")
+        report.p(variant["tests"])
+        report.p(variant["debt"])
+
+    elif number == 7:
+        report.h1("1. Вводная")
+        report.p(variant["goal"])
+        report.p(f"Вариант разрешает: {variant['allowed']}")
+        report.h1("2. Исходный разбор")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h1("3. Новые функции")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.p(variant["why"])
+        report.p(variant["boundaries"])
+        report.h1("4. Проверка")
+        report.p(variant["tests"])
+        report.p(variant["debt"])
+
+    else:
+        report.h1("Задача")
+        report.p(variant["goal"])
+        report.p(f"Разрешённые способы варианта: {variant['allowed']}")
+        report.h1("До")
+        report.p(variant["before_text"])
+        report.code(variant["before_caption"], variant["before_code"])
+        report.h1("После")
+        report.p(variant["after_text"])
+        report.code(variant["after_caption"], variant["after_code"])
+        report.h1("Проверка")
+        report.p(variant["why"])
+        report.p(variant["boundaries"])
+        report.p(variant["tests"])
+        report.p(variant["debt"])
 
     filename = (
         f"Практическое_занятие_5_вариант_{variant['number']}_"
@@ -201,8 +280,8 @@ VARIANTS = [
             "сверено на полной странице, частичной странице и странице без времени."
         ),
         "debt": (
-            "Технический долг участка: длина метода 58 → 37 строк, проверок в одном теле "
-            "15 → 0, методов обработки 1 → 16. Добавление нового тега занимало 30–40 минут, "
+            "Технический долг участка: длина метода была 58 строк, стала 37; проверок в одном теле "
+            "было 15, стало 0; методов обработки было 1, стало 16. Добавление нового тега занимало 30–40 минут, "
             "стало 5–10."
         ),
         "conclusions": [
@@ -253,7 +332,7 @@ VARIANTS = [
         ),
         "debt": (
             "Словарь с ключами по договорённости заменён типом с четырьмя полями. Опечатка "
-            "в поле теперь ловится редактором и тестом. Оценка долга: 2 часа → 0,5 часа на "
+            "в поле теперь ловится редактором и тестом. Оценка долга: было 2 часа, стало 0,5 часа на "
             "следующее изменение результата."
         ),
         "conclusions": [
@@ -302,7 +381,7 @@ VARIANTS = [
         ),
         "debt": (
             "Дублирование каркаса убрано: две почти одинаковые разметки заменены одним "
-            "PageFrame и двумя обёртками. Оценка долга: 1,5 часа → 0,3 часа на правку "
+            "PageFrame и двумя обёртками. Оценка долга: было 1,5 часа, стало 0,3 часа на правку "
             "каркаса."
         ),
         "conclusions": [
@@ -350,7 +429,7 @@ VARIANTS = [
         ),
         "debt": (
             "Одна функция с двумя обязанностями разделена на запрос и модификатор. Оценка "
-            "долга: 2 часа → 0,5 часа на изменение правила закрытия или чтения."
+            "долга: было 2 часа, стало 0,5 часа на изменение правила закрытия или чтения."
         ),
         "conclusions": [
             "active_timers стал чистым запросом без побочного UPDATE.",
@@ -398,7 +477,7 @@ VARIANTS = [
         ),
         "debt": (
             "Цепочка разбора заменена тремя функциями по 5–15 строк. Оценка долга: "
-            "2 часа → 0,5 часа на добавление нового формата ингредиентов."
+            "2 часа, стало 0,5 часа на добавление нового формата ингредиентов."
         ),
         "conclusions": [
             "У каждого формата ингредиентов теперь своя функция.",
@@ -445,7 +524,7 @@ VARIANTS = [
         ),
         "debt": (
             "Восемь параметров заменены двумя аргументами db и options. Оценка долга: "
-            "1,5 часа → 0,5 часа на добавление новой настройки обогащения."
+            "1,5 часа, стало 0,5 часа на добавление новой настройки обогащения."
         ),
         "conclusions": [
             "Все настройки обогащения собраны в одном типе.",

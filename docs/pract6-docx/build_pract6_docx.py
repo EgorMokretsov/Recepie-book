@@ -261,25 +261,35 @@ class ReportBuilder:
         )
         self._run(paragraph, text, size=font_size, bold=bold)
 
-    def code(self, caption_text: str, code: str, *, font_size: float = 10.5) -> None:
+    def code(self, caption_text: str, code: str, *, font_size: float = 12.0) -> None:
         self.listing_no += 1
         self.caption(f"Листинг {self.listing_no} – {caption_text}")
 
-        lines = code.strip("\n").split("\n")
-        for index, line in enumerate(lines):
-            paragraph = self.doc.add_paragraph()
+        table = self.doc.add_table(rows=1, cols=1)
+        table.style = "Table Grid"
+        table.autofit = False
+        self._fix_table_layout(table, [17.0])
+        self._set_table_borders(table)
+        self._set_cell_margins(table, top=60, bottom=60, left=100, right=100)
+        self._no_split(table.rows[0])
+
+        cell = table.rows[0].cells[0]
+        cell.width = Cm(17.0)
+        first = True
+        for line in code.strip("\n").split("\n"):
+            paragraph = cell.paragraphs[0] if first else cell.add_paragraph()
+            first = False
             fmt = paragraph.paragraph_format
             fmt.first_line_indent = Cm(0)
-            fmt.left_indent = Cm(1.25)
+            fmt.left_indent = Cm(0)
             fmt.line_spacing = 1.0
             fmt.space_before = Pt(0)
-            fmt.space_after = Pt(6) if index == len(lines) - 1 else Pt(0)
-            fmt.keep_with_next = index < len(lines) - 1
+            fmt.space_after = Pt(0)
             fmt.alignment = WD_ALIGN_PARAGRAPH.LEFT
             run = paragraph.add_run(line)
-            run.font.name = "Consolas"
+            run.font.name = "Courier New"
             run.font.size = Pt(font_size)
-            self._set_run_east_asia(run, "Consolas")
+            self._set_run_east_asia(run, "Courier New")
             for text_element in run._r.findall(qn("w:t")):
                 text_element.set(qn("xml:space"), "preserve")
 
@@ -524,18 +534,13 @@ def add_common_goal(builder: ReportBuilder, number: int, title: str, student: st
     )
 
 
-def add_conclusions(builder: ReportBuilder, items: list[str]) -> None:
-    builder.h1("5. Выводы")
-    builder.numbered(items)
-
-
-# ---------------------------------------------------------------------------
-# Variants 1, 4, 5, 6, 7, 8
-# ---------------------------------------------------------------------------
-
 VARIANTS = [
     {
         "number": 1,
+        "section4_title": '4. Модернизация по варианту 1',
+        "before_heading": '4.1. Исходное состояние',
+        "after_heading": '4.2. Что изменено',
+        "check_heading": '4.3. Проверка',
         "file_student": "Волков_М_А",
         "student": "Волков Михаил",
         "pattern": "фабрика импортёра",
@@ -615,7 +620,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "выбор job, приоритет `--url`, отсутствие `DATABASE_URL` для трёх режимов, "
             "разбор URL и ошибку страницы, независимость фабрик с разными настройками."
         ),
-        "result": "main() сократился с 80 до 5 строк, ветвления режимов исчезли (4 → 0), появились четыре класса-режима и 12 тестов.",
+        "result": "main() сократился с 80 до 5 строк, ветвления режимов исчезли (было 4, стало 0), появились четыре класса-режима и 12 тестов.",
         "conclusions": [
             "Схема делит приложение на клиент, HTTP-слой, сервисы, доступ к данным и "
             "необязательные подсистемы. Границы совпадают с маршрутами openapi.yaml.",
@@ -629,6 +634,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     },
     {
         "number": 4,
+        "section4_title": 'Что и зачем меняли',
+        "before_heading": 'До',
+        "after_heading": 'После',
+        "check_heading": '',
         "file_student": "Тропина_Елизавета",
         "student": "Тропина Елизавета",
         "pattern": "стратегия ранжирования",
@@ -714,7 +723,7 @@ scores = strategy.score(candidates, product_names, preferences)
             "модели, выбор стратегии по настройке, равенство числа оценок числу "
             "кандидатов."
         ),
-        "result": "Ветвлений выбора алгоритма не осталось (3 → 0), появились четыре стратегии и протокол, добавилось 10 тестов. Новый алгоритм теперь правится в strategy_for, а не в сервисе.",
+        "result": "Ветвлений выбора алгоритма не осталось (было 3, стало 0), появились четыре стратегии и протокол, добавилось 10 тестов. Новый алгоритм теперь правится в strategy_for, а не в сервисе.",
         "conclusions": [
             "Рекомендации на схеме стоят отдельным слоем и связаны с моделями, "
             "аллергенами и ML-подсистемой.",
@@ -728,6 +737,10 @@ scores = strategy.score(candidates, product_names, preferences)
     },
     {
         "number": 5,
+        "section4_title": '4. Как устроено изменение',
+        "before_heading": '4.1. Старый код',
+        "after_heading": '4.2. Новый интерфейс',
+        "check_heading": '4.3. Что проверено',
         "file_student": "Савчук_Иван",
         "student": "Савчук Иван",
         "pattern": "подстановка бэкендов векторизации (LSP)",
@@ -803,7 +816,7 @@ nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours,
             "выбор через `encoder_for`, откат SBERT, подстановка произвольного энкодера "
             "в engine, запрет смешивания векторов и метрика KNN."
         ),
-        "result": "Проверок isinstance при векторизации не осталось (2 → 0), бэкендов стало 4 вместо 0, контрактных тестов 10 вместо 0. Новый бэкенд добавляется классом и строкой в encoder_for.",
+        "result": "Проверок isinstance при векторизации не осталось (было 2, стало 0), бэкендов стало 4 вместо 0, контрактных тестов 10 вместо 0. Новый бэкенд добавляется классом и строкой в encoder_for.",
         "conclusions": [
             "ML-подсистема на схеме отделена от API и сервисов и включает "
             "предобработку, векторизацию, KNN и аллергены.",
@@ -811,12 +824,16 @@ nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours,
             "от имени бэкенда, а не только от интерфейса.",
             "`TextEncoder` и четыре реализации сделали бэкенды взаимозаменяемыми; "
             "`engine` и `knn` работают через интерфейс.",
-            "Порядок SBERT → TF-IDF → bag-of-lemmas сохранён, ответ API не изменился, "
+            "Порядок SBERT, затем TF-IDF, затем bag-of-lemmas сохранён, ответ API не изменился, "
             "контракт проверяют 10 тестов.",
         ],
     },
     {
         "number": 6,
+        "section4_title": 'Модернизация сервиса',
+        "before_heading": 'Что было',
+        "after_heading": 'Что стало',
+        "check_heading": '',
         "file_student": "Журавлев_Владислав",
         "student": "Журавлев Владислав",
         "pattern": "инверсия зависимостей в корзине (DIP)",
@@ -885,7 +902,7 @@ answer = cart_service.build_cart(
             "с другим адаптером. Сценарии 401, 404, 400, 502, 503 и количества "
             "упаковок остались без изменений."
         ),
-        "result": "Сервис больше не импортирует клиент (1 → 0) и ловит CatalogError вместо VkusvillError; провайдер выбирается в api/cart.py. В тестах вместо monkeypatch теперь фейк, переданный в порт.",
+        "result": "Сервис больше не импортирует клиент (было 1, стало 0) и ловит CatalogError вместо VkusvillError; провайдер выбирается в api/cart.py. В тестах вместо monkeypatch теперь фейк, переданный в порт.",
         "conclusions": [
             "На схеме интеграция с ВкусВиллом стоит отдельным блоком рядом с сервисом "
             "корзины.",
@@ -899,6 +916,10 @@ answer = cart_service.build_cart(
     },
     {
         "number": 7,
+        "section4_title": '4. Модернизация: фасад профиля',
+        "before_heading": '4.1. До',
+        "after_heading": '4.2. После',
+        "check_heading": '4.3. Проверка',
         "file_student": "Потапов_Артем",
         "student": "Потапов Артем",
         "pattern": "фасад профиля предпочтений",
@@ -982,6 +1003,10 @@ return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
     },
     {
         "number": 8,
+        "section4_title": 'Валидация: от проверок к правилам',
+        "before_heading": 'Код до',
+        "after_heading": 'Код после',
+        "check_heading": '',
         "file_student": "Мокрецов_Егор",
         "student": "Мокрецов Егор",
         "pattern": "цепочка обязанностей в валидации",
@@ -1058,7 +1083,7 @@ recipe_id = recipes_model.create_recipe(
             "необязательное время, каждое обязательное поле, порядок ошибок, длина "
             "названия, диапазон и тип времени, расширение цепочки, пустая цепочка."
         ),
-        "result": "Однотипных вызовов в _validated не осталось (4 → 0), появились два класса-правила и цепочка, добавилось 12 тестов.",
+        "result": "Однотипных вызовов в _validated не осталось (было 4, стало 0), появились два класса-правила и цепочка, добавилось 12 тестов.",
         "conclusions": [
             "Валидация рецепта относится к слою сервисов и не зависит от Flask.",
             "`_validated` держал пять правил в одном литерале, а порядок проверок был "
@@ -1085,21 +1110,21 @@ def build_individual(variant: dict) -> Path:
     add_common_architecture(builder)
     add_common_solid(builder, variant["focus_title"], variant["focus"])
 
-    builder.h1(f"4. Модернизация по варианту {number}")
-    builder.h2("4.1. Исходное состояние")
+    builder.h1(variant["section4_title"])
+    builder.h2(variant["before_heading"])
     builder.p(variant["before_text"])
     builder.code(variant["before_caption"], variant["before_code"])
 
-    builder.h2("4.2. Что изменено")
+    builder.h2(variant["after_heading"])
     builder.p(variant["after_text"])
     builder.code(variant["after_caption"], variant["after_code"])
     builder.p(variant["files_text"])
     builder.p(variant["limits_text"])
 
-    builder.h2("4.3. Проверка")
+    if variant["check_heading"]:
+        builder.h2(variant["check_heading"])
     builder.p(variant["tests_text"])
     builder.p("Итог: " + variant["result"])
-    add_conclusions(builder, variant["conclusions"])
 
     filename = (
         f"Практическое_занятие_6_вариант_{number}_{variant['file_student']}_{GROUP}.docx"
@@ -1343,25 +1368,6 @@ def build_extra() -> Path:
     add_variant_locator(builder)
     add_variant_observer(builder)
     add_variant_builder(builder)
-
-    builder.h1("7. Выводы")
-    builder.p(
-        "Локатор сервисов добавил `ServiceLocator` и `get_service` (7 тестов). "
-        "Наблюдатель добавил `EventBus` и события оценок (7 тестов). Строитель "
-        "добавил `CartBuilder` для ответа корзины (4 теста)."
-    )
-    builder.numbered(
-        [
-            "Схема и разбор SOLID общие для всех отчётов; варианты 2, 3 и 9 опираются "
-            "на те же границы слоёв.",
-            "Локатор заменил чтение `app.extensions` вызовом `get_service`; тесты "
-            "подменяют зависимости через `override`.",
-            "Наблюдатель отделил реакцию на оценку от `rating_service`; упавший "
-            "наблюдатель не меняет ответ API.",
-            "Строитель собрал ответ корзины в `CartBuilder`; `POST /cart_link` "
-            "отвечает как раньше.",
-        ]
-    )
 
     filename = f"Практическое_занятие_6_варианты_2_3_9_{GROUP}.docx"
     path = BASE / filename
