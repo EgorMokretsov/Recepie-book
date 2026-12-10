@@ -36,6 +36,9 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
       - AUTO_INIT_SCHEMA=${AUTO_INIT_SCHEMA:-true}
       - EMBEDDINGS_ENABLED=${EMBEDDINGS_ENABLED:-false}
+      - VKUSVILL_MCP_ENABLED=${VKUSVILL_MCP_ENABLED:-false}
+      - VKUSVILL_MCP_URL=${VKUSVILL_MCP_URL:-https://mcp.vkusvill.ru/mcp}
+      - VKUSVILL_MCP_TIMEOUT=${VKUSVILL_MCP_TIMEOUT:-10}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
       - ./backend:/app
