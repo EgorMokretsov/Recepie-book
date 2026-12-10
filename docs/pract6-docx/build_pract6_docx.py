@@ -444,14 +444,15 @@ def add_common_architecture(builder: ReportBuilder) -> None:
     builder.h1("2. Архитектура приложения")
     builder.h2("2.1. Компоненты и связи")
     builder.p(
-        "Recepie-book – монолит: React SPA общается с Flask API по JSON, API вызывает "
-        "сервисы, сервисы – модели и Database, модели работают с PostgreSQL. "
-        "ML-подсистема и импортёр вынесены в отдельные модули, ВкусВилл подключён "
-        "через MCP-клиент. На рисунке 1 показаны уровни и направления зависимостей."
+        "Recepie-book собран как один монолит. Браузерный клиент на React ходит в "
+        "Flask API по JSON. API передаёт запрос сервисам, сервисы работают с моделями "
+        "и Database, ниже лежит PostgreSQL. ML-подсистема и импортёр запускаются "
+        "отдельно, ВкусВилл подключается через MCP-клиент. Рисунок 1 показывает, как "
+        "эти блоки связаны."
     )
     builder.table(
         "Компоненты приложения",
-        ["Слой", "Ответственность", "Ключевые файлы"],
+        ["Слой", "Что делает", "Файлы"],
         COMPONENT_ROWS,
         [3.2, 7.0, 6.8],
         font_size=10.5,
@@ -459,13 +460,15 @@ def add_common_architecture(builder: ReportBuilder) -> None:
     builder.figure(ARCHITECTURE, "Компоненты Recepie-book и направления зависимостей")
     builder.h2("2.2. Существующие паттерны")
     builder.p(
-        "Часть паттернов уже используется явно, часть присутствует неявно: выбор "
-        "алгоритма зашит в if, строитель – в одну функцию. Практика 6 делает эти "
-        "решения явными."
+        "Некоторые паттерны уже видны в коде: create_app собирает приложение, "
+        "Database закрывает пул и транзакции, VkusvillClient прячет MCP. Другие "
+        "решения остались внутри функций: алгоритм ранжирования выбирается через if, "
+        "ответ корзины собирается в build_cart. Такие места и дают материал для "
+        "вариантов практики."
     )
     builder.table(
         "Паттерны в текущей архитектуре",
-        ["Паттерн", "Где", "Роль"],
+        ["Паттерн", "Где", "Зачем"],
         PATTERN_ROWS,
         [4.5, 6.8, 5.7],
         font_size=10.5,
@@ -475,8 +478,8 @@ def add_common_architecture(builder: ReportBuilder) -> None:
 def add_common_solid(builder: ReportBuilder, focus_title: str, paragraphs: list[str]) -> None:
     builder.h1("3. Разбор архитектуры по SOLID")
     builder.p(
-        "Разбор проведён по коду после пяти спринтов и сверен с openapi.yaml и тестами. "
-        "В таблице 3 собраны пять принципов, ниже раскрыт принцип, который усиливает "
+        "Код после пятого спринта сверен с openapi.yaml и тестами. В таблице 3 видно, "
+        "как обстоят дела с пятью принципами; дальше разобран тот, который затрагивает "
         "выбранный вариант."
     )
     builder.table(
@@ -495,19 +498,18 @@ def add_common_goal(builder: ReportBuilder, number: int, title: str, student: st
                     pattern: str) -> None:
     builder.h1("1. Цель работы")
     builder.p(
-        f"Цель работы – составить схему архитектуры Recepie-book, разобрать решения по "
-        f"SOLID и модернизировать участок кода по варианту {number} («{pattern}»). "
-        f"Вариант выполняет {student}. Работа продолжает спринты 1–5 и не меняет "
-        f"контракт API."
+        f"Нужно собрать схему архитектуры Recepie-book, разобрать её по SOLID и "
+        f"переписать один участок кода под вариант {number} («{pattern}»). Вариант "
+        f"выполняет {student}. Контракт API и схема БД при этом не меняются."
     )
-    builder.p("Задачи работы:")
+    builder.p("Для этого нужно:")
     builder.numbered(
         [
-            "описать компоненты, блоки и связи приложения;",
-            "отметить существующие паттерны и архитектурные ограничения;",
-            "разобрать решения по пяти принципам SOLID;",
+            "разложить приложение на компоненты и показать связи между ними;",
+            "записать, какие паттерны уже есть и где архитектура мешает расширению;",
+            "проверить пять принципов SOLID на текущем коде;",
             f"добавить паттерн «{pattern}» на выбранном участке;",
-            "проверить поведение тестами и оценить технический долг.",
+            "прогнать тесты и оценить, сколько времени экономит изменение.",
         ]
     )
 
@@ -530,17 +532,18 @@ VARIANTS = [
         "title": "Фабрика импортёра",
         "focus_title": "3.1. OCP и SRP: один режим – один класс",
         "focus": [
-            "По SRP `main()` в `app/importer/cli.py` отвечал одновременно за разбор "
-            "аргументов, выбор режима, создание пула соединений и запуск импорта. "
-            "По OCP новый режим требовал правки этой функции в нескольких местах.",
-            "Фабрика делит обязанности: каждая job отвечает за свой режим, `JobFactory` "
-            "– только за выбор класса, `main` – за запуск. Новый режим добавляется "
-            "классом и одной строкой фабрики, остальные режимы не меняются.",
+            "`main()` в `app/importer/cli.py` делал слишком много: разбирал аргументы, "
+            "выбирал режим, открывал пул и запускал импорт. Добавить пятый режим можно "
+            "было только правкой этой же функции, причём в нескольких местах.",
+            "Теперь у каждого режима свой класс с методом `run()`, `JobFactory` "
+            "выбирает класс по аргументам, а `main` только запускает job. Пятый режим "
+            "добавляется новым классом и одной строкой в фабрике; остальные режимы при "
+            "этом не трогают.",
         ],
         "before_text": (
-            "До модернизации `main()` занимал около 80 строк и содержал четыре режима "
-            "подряд. В каждом режиме повторялись проверка `DATABASE_URL`, создание "
-            "`Database` и сброс пула, а тест режима мог работать только через весь CLI."
+            "`main()` занимал около 80 строк и держал четыре режима подряд. Проверка "
+            "`DATABASE_URL`, создание `Database` и сброс пула повторялись в каждом; "
+            "тест режима мог идти только через весь CLI."
         ),
         "before_caption": "Листинг 1 – Фрагмент main() до модернизации (cli.py)",
         "before_code": '''
@@ -564,10 +567,10 @@ if args.enrich:
     return EXIT_OK
 ''',
         "after_text": (
-            "Появился базовый `ImporterJob` с единственным методом `run()` и четыре "
-            "реализации: `UrlParseJob`, `NormalizeQuantitiesJob`, `EnrichJob`, "
-            "`DatasetImportJob`. Общая настройка пула вынесена в `_open_database`, "
-            "коды возврата – в `constants.py`, выбор режима – в `JobFactory`."
+            "Режимы стали классами `ImporterJob` с методом `run()`: `UrlParseJob`, "
+            "`NormalizeQuantitiesJob`, `EnrichJob`, `DatasetImportJob`. Общая настройка "
+            "пула ушла в `_open_database`, коды возврата – в `constants.py`, выбор "
+            "режима – в `JobFactory`."
         ),
         "after_caption": "Листинг 2 – Фабрика и новый main() (jobs.py, cli.py)",
         "after_code": '''
@@ -593,6 +596,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "`app/importer/constants.py`. Старые тесты CLI не менялись: поведение "
             "`python -m app.importer` на тех же аргументах прежнее."
         ),
+        "limits_text": (
+            "Общий пул между режимами не нужен: каждый job открывает своё соединение "
+            "на время запуска и закрывает его в `finally`."
+        ),
         "tests_text": (
             "Новый `tests/test_importer_jobs.py` содержит 12 проверок: параметризованный "
             "выбор job, приоритет `--url`, отсутствие `DATABASE_URL` для трёх режимов, "
@@ -605,14 +612,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             ["Тестов на режимы", "0", "12"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает пять уровней и направления зависимостей; "
-            "границы API, сервисов и моделей совпадают с openapi.yaml.",
-            "Разбор по SOLID выявил смешение обязанностей в main() и точку расширения, "
-            "которая требовала правки существующего кода.",
-            "Фабрика вынесла выбор режима в JobFactory, а каждый режим – в отдельный "
-            "класс; поведение CLI и старые тесты сохранены.",
-            "Добавление режима теперь требует нового класса и одной строки фабрики, "
-            "а не правки четырёх веток.",
+            "Схема делит приложение на клиент, HTTP-слой, сервисы, доступ к данным и "
+            "необязательные подсистемы. Границы совпадают с маршрутами openapi.yaml.",
+            "`main()` нарушал SRP и OCP: четыре режима, повторная настройка БД и новая "
+            "ветка в середине функции.",
+            "`JobFactory` и четыре job-класса убрали ветвления из `main`; старые тесты "
+            "CLI и 12 новых проверок подтверждают прежнее поведение.",
+            "Пятый режим теперь стоит одного класса и строки в фабрике вместо правки "
+            "четырёх веток.",
         ],
     },
     {
@@ -623,44 +630,55 @@ def main(argv: Sequence[str] | None = None) -> int:
         "title": "Стратегия ранжирования",
         "focus_title": "3.1. OCP: алгоритм ранжирования как объект",
         "focus": [
-            "Сервис рекомендаций выбирал алгоритм внутри `_score_candidates`: проверка "
-            "`embeddings_enabled`, проверка доступности модели, `try/except` и откат на "
-            "keyword. По OCP новый алгоритм означал правку этой функции.",
-            "Стратегия выносит каждый алгоритм в класс с методом `score`. Сервис зависит "
-            "только от протокола `RankingStrategy`, а бонус за лайк стал декоратором "
-            "поверх любой стратегии.",
+            "Сервис рекомендаций сам решал, чем считать оценки: проверял флаг "
+            "эмбеддингов, доступность модели и откатывался на keyword при ошибке. "
+            "Новый алгоритм пришлось бы вписывать в ту же функцию.",
+            "Теперь каждый алгоритм – класс с методом `score`. Сервис знает только "
+            "протокол `RankingStrategy`, а бонус за лайк оборачивает любую стратегию "
+            "отдельным декоратором.",
         ],
         "before_text": (
-            "До модернизации выбор алгоритма был зашит в сервис, а бонус за лайк "
-            "прибавлялся отдельным проходом по списку. Проверить алгоритм без базы и "
-            "Flask было нельзя."
+            "Алгоритм выбирался внутри сервиса, а бонус за лайк прибавлялся отдельным "
+            "проходом по списку. Проверить алгоритм без базы и Flask было нельзя."
         ),
         "before_caption": "Листинг 1 – Выбор алгоритма до модернизации (recommendation_service.py)",
         "before_code": '''
 def _score_candidates(candidates, product_names, preferences, settings):
     if settings.embeddings_enabled and embeddings.is_available():
         try:
-            return _semantic_scores(candidates, product_names, preferences, settings)
+            return _semantic_scores(
+                candidates, product_names, preferences, settings
+            )
         except EMBEDDING_ERRORS:
-            logger.warning("Embedding scoring failed, falling back to keyword scoring")
-    return [_keyword_score(row, product_names, preferences) for row in candidates]
+            logger.warning(
+                "Embedding scoring failed, "
+                "falling back to keyword scoring"
+            )
+    return [
+        _keyword_score(row, product_names, preferences)
+        for row in candidates
+    ]
 
 
-scores = _score_candidates(candidates, product_names, preferences, settings)
+scores = _score_candidates(
+    candidates, product_names, preferences, settings
+)
 scores = [
     score + (RATING_BONUS if int(row["id"]) in liked_ids else 0.0)
     for row, score in zip(candidates, scores)
 ]
 ''',
         "after_text": (
-            "В `app/services/ranking.py` появились `KeywordRanking`, `SemanticRanking`, "
+            "В `app/services/ranking.py` лежат `KeywordRanking`, `SemanticRanking`, "
             "`FallbackRanking` и `RatingBonusRanking`. `strategy_for(settings, liked_ids)` "
             "собирает цепочку в прежнем порядке, а сервис делает один вызов `score`."
         ),
         "after_caption": "Листинг 2 – Стратегии и вызов из сервиса (ranking.py)",
         "after_code": '''
 class RankingStrategy(Protocol):
-    def score(self, candidates, product_names, preferences) -> list[float]: ...
+    def score(
+        self, candidates, product_names, preferences
+    ) -> list[float]: ...
 
 
 def strategy_for(settings, liked_ids=None) -> RankingStrategy:
@@ -681,6 +699,10 @@ scores = strategy.score(candidates, product_names, preferences)
             "выключенных эмбеддингах, SBERT с откатом при сбое, лайк +0.3, дизлайки "
             "отфильтровываются до ранжирования."
         ),
+        "limits_text": (
+            "Бонус за лайк остался константой 0.3. Если понадобится настройка, её "
+            "придётся добавлять в `Settings` и передавать в `strategy_for`."
+        ),
         "tests_text": (
             "`tests/test_recommendation_ranking.py` содержит 10 проверок: доля продуктов "
             "и бонус предпочтения, пустой холодильник, бонус за лайк, откат при ошибке "
@@ -694,14 +716,14 @@ scores = strategy.score(candidates, product_names, preferences)
             ["Точек правки при новом алгоритме", "_score_candidates", "новый класс и strategy_for"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает, что рекомендации – отдельный слой, который "
-            "зависит от моделей, аллергенов и ML-подсистемы.",
-            "Разбор по SOLID выявил нарушение OCP: алгоритм ранжирования выбирался "
-            "ветвлениями внутри сервиса.",
-            "Стратегия вынесла алгоритмы в классы, а сервис оставила с одним вызовом "
-            "score; поведение и контракт ответа сохранены.",
-            "Новый алгоритм теперь добавляется классом и строкой в strategy_for, "
-            "а не правкой сервиса.",
+            "Рекомендации на схеме стоят отдельным слоем и связаны с моделями, "
+            "аллергенами и ML-подсистемой.",
+            "Выбор алгоритма был зашит в `_score_candidates`, поэтому новый способ "
+            "ранжирования требовал правки сервиса.",
+            "`KeywordRanking`, `SemanticRanking`, `FallbackRanking` и "
+            "`RatingBonusRanking` заменили ветвления; сервис вызывает `score`.",
+            "Порядок бэкендов, бонус за лайк и откат при ошибке модели остались "
+            "прежними; 10 новых тестов проверяют стратегии.",
         ],
     },
     {
@@ -712,17 +734,17 @@ scores = strategy.score(candidates, product_names, preferences)
         "title": "LSP для векторизаторов",
         "focus_title": "3.1. LSP: бэкенд векторизатора как взаимозаменяемый объект",
         "focus": [
-            "`encode_texts` возвращала пару «векторы и имя бэкенда», а сами векторы были "
-            "то словарём, то списком. Клиент (engine) знал, что бэкендов несколько, и "
-            "не мог заменить один другим без проверки типа.",
-            "Интерфейс `TextEncoder` фиксирует контракт: один вектор на текст, "
-            "`centroid([]) == {}`, симметричная `similarity`. Все реализации "
-            "подставляются в engine и knn без изменения клиента.",
+            "`encode_texts` возвращала векторы и имя бэкенда. Вектор мог быть словарём "
+            "или списком, и `engine` приходилось учитывать это при замене бэкенда.",
+            "Интерфейс `TextEncoder` задаёт общий контракт: один вектор на текст, "
+            "пустой `centroid` равен `{}`, `similarity` симметрична. "
+            "`SparseBowEncoder`, `TfidfEncoder` и `SbertEncoder` подставляются в "
+            "`engine` и `knn` без правок клиента.",
         ],
         "before_text": (
-            "До модернизации `encode_texts` сама обрабатывала ошибку SBERT и возвращала "
-            "имя бэкенда строкой. `centroid` и `similarity` проверяли `isinstance`, а "
-            "смешивание бэкендов обнаруживалось только внутри пайплайна."
+            "`encode_texts` сама обрабатывала ошибку SBERT и возвращала имя бэкенда "
+            "строкой. `centroid` и `similarity` проверяли `isinstance`, а смешивание "
+            "бэкендов всплывало только внутри пайплайна."
         ),
         "before_caption": "Листинг 1 – Векторизация до модернизации (vectorizer.py)",
         "before_code": '''
@@ -739,10 +761,10 @@ def encode_texts(texts, settings, model=None) -> tuple[list[Vector], str]:
     return [sparse_vector(text) for text in texts], SPARSE_BACKEND
 ''',
         "after_text": (
-            "Появились `SparseBowEncoder`, `TfidfEncoder`, `SbertEncoder` и "
-            "`FallbackEncoder`, а `encoder_for` выбирает бэкенд. Движок получает "
-            "энкодер и вызывает `encode`, `centroid`, `similarity`; KNN принимает "
-            "метрику энкодера."
+            "В `vectorizer.py` добавлены `SparseBowEncoder`, `TfidfEncoder`, "
+            "`SbertEncoder` и `FallbackEncoder`; `encoder_for` выбирает бэкенд. "
+            "`engine` получает энкодер и вызывает `encode`, `centroid`, `similarity`, "
+            "а `knn` принимает метрику энкодера."
         ),
         "after_caption": "Листинг 2 – Интерфейс энкодера и использование в engine (vectorizer.py, engine.py)",
         "after_code": '''
@@ -771,6 +793,11 @@ nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours,
             "Порядок бэкендов прежний: SBERT, затем TF-IDF, затем bag-of-lemmas; "
             "статистика `vectorizer` в ответе сохранилась."
         ),
+        "limits_text": (
+            "`FallbackEncoder` меняет `name` после ошибки, поэтому статистика "
+            "показывает фактический бэкенд. Смешивать векторы разных бэкендов "
+            "по-прежнему нельзя: `similarity` вернёт ошибку."
+        ),
         "tests_text": (
             "`tests/test_ml_encoder.py` содержит 10 проверок: контракт трёх бэкендов, "
             "выбор через `encoder_for`, откат SBERT, подстановка произвольного энкодера "
@@ -783,14 +810,14 @@ nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours,
             ["Точек правки при новом бэкенде", "3 функции", "новый класс и encoder_for"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает ML-подсистему как отдельный блок с "
-            "собственными компонентами предобработки и векторизации.",
-            "Разбор по SOLID выявил нарушение LSP: разные типы векторов и знание "
-            "бэкенда на стороне клиента.",
-            "Интерфейс TextEncoder и контрактные тесты сделали бэкенды "
-            "взаимозаменяемыми; порядок выбора и ответ API сохранены.",
-            "Новый бэкенд теперь добавляется классом и строкой в encoder_for, без "
-            "правки engine и knn.",
+            "ML-подсистема на схеме отделена от API и сервисов и включает "
+            "предобработку, векторизацию, KNN и аллергены.",
+            "`encode_texts` возвращала разные типы векторов, поэтому `engine` зависел "
+            "от имени бэкенда, а не только от интерфейса.",
+            "`TextEncoder` и четыре реализации сделали бэкенды взаимозаменяемыми; "
+            "`engine` и `knn` работают через интерфейс.",
+            "Порядок SBERT → TF-IDF → bag-of-lemmas сохранён, ответ API не изменился, "
+            "контракт проверяют 10 тестов.",
         ],
     },
     {
@@ -801,16 +828,17 @@ nearest = knn.k_nearest(profile, recipe_vectors, k=neighbours,
         "title": "DIP для корзины",
         "focus_title": "3.1. DIP и ISP: сервис зависит от порта, а не от MCP",
         "focus": [
-            "`cart_service` сам создавал `VkusvillClient` и ловил `VkusvillError`: "
-            "бизнес-логика корзины зависела от транспорта MCP. По DIP "
-            "высокоуровневый модуль не должен импортировать низкоуровневый.",
-            "Порт `ProductCatalog` содержит только два нужных метода, поэтому он "
-            "усиливает и ISP. Выбор адаптера остался в точке сборки, `api/cart.py`.",
+            "`cart_service` создавал `VkusvillClient` сам и ловил его `VkusvillError`. "
+            "Логика корзины оказывалась связана с транспортом MCP: заменить провайдера "
+            "товаров, не трогая сервис, было нельзя.",
+            "Порт `ProductCatalog` описывает два метода, которые нужны корзине, так что "
+            "заодно сужается интерфейс. Конкретный адаптер выбирается в `api/cart.py`, "
+            "в точке сборки.",
         ],
         "before_text": (
-            "До модернизации сервис импортировал конкретный клиент, создавал его из "
-            "настроек и обрабатывал единственный тип ошибки. Второй провайдер товаров "
-            "потребовал бы правки сервиса."
+            "Сервис импортировал конкретный клиент, создавал его из настроек и знал "
+            "единственный тип ошибки. Второй провайдер товаров потребовал бы правки "
+            "сервиса."
         ),
         "before_caption": "Листинг 1 – Зависимость от клиента до модернизации (cart_service.py)",
         "before_code": '''
@@ -827,7 +855,7 @@ def build_cart(db, user_id, payload, settings, *, client=None):
         raise BadGateway("Vkusvill MCP did not answer the search") from exc
 ''',
         "after_text": (
-            "В `app/ports.py` появились `ProductCatalog` и `CatalogError`; "
+            "В `app/ports.py` описаны `ProductCatalog` и `CatalogError`; "
             "`VkusvillError` стал наследником `CatalogError`. Сервис принимает "
             "`catalog: ProductCatalog`, а `api/cart.py` создаёт `VkusvillClient` и "
             "передаёт его в сервис."
@@ -852,6 +880,10 @@ answer = cart_service.build_cart(
             "подменяют адаптер в точке сборки, а новый тест передаёт в сервис "
             "независимый `InMemoryCatalog`."
         ),
+        "limits_text": (
+            "OAuth-функции ВкусВилла не подключены: порт закрывает поиск и ссылку на "
+            "корзину, но не персональные скидки и наличие по адресу."
+        ),
         "tests_text": (
             "`tests/test_cart_ports.py` проверяет структурное соответствие "
             "`VkusvillClient` протоколу, наследование ошибки, полный сценарий корзины "
@@ -865,13 +897,14 @@ answer = cart_service.build_cart(
             ["Адаптеров в тестах", "monkeypatch класса", "фейк, переданный в порт"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает интеграцию с ВкусВиллом отдельным блоком, "
-            "связанным с сервисом корзины.",
-            "Разбор по SOLID выявил нарушение DIP и слишком широкий интерфейс клиента.",
-            "Порт ProductCatalog и точка сборки в API развязали бизнес-логику и "
-            "транспорт; контракт POST /cart_link сохранён.",
-            "Второй провайдер товаров теперь добавляется адаптером, без правки "
-            "сервиса корзины.",
+            "На схеме интеграция с ВкусВиллом стоит отдельным блоком рядом с сервисом "
+            "корзины.",
+            "`cart_service` импортировал `VkusvillClient` и ловил `VkusvillError`, то "
+            "есть зависел от MCP.",
+            "Порт `ProductCatalog` и точка сборки в `api/cart.py` развели логику и "
+            "транспорт; ошибки сведены к `CatalogError`.",
+            "`POST /cart_link` отвечает как раньше; тесты покрывают второй адаптер и "
+            "прежние коды 400, 401, 404, 502 и 503.",
         ],
     },
     {
@@ -882,16 +915,17 @@ answer = cart_service.build_cart(
         "title": "Фасад профиля",
         "focus_title": "3.1. SRP и ISP: профиль за одним методом",
         "focus": [
-            "`rating_service.preferences` собирал профиль из пользователя, оценок и "
-            "аллергий, хотя основная задача сервиса – поставить или снять оценку. "
-            "Endpoint знал, из каких трёх источников собирается ответ.",
-            "Фасад `ProfileFacade` скрывает подсистему профиля: API вызывает один "
-            "метод и не знает про модели, сериализацию и правило отката аллергий.",
+            "Профиль собирался в `rating_service.preferences`: сервис читал "
+            "пользователя, оценки и аллергии, хотя его задача – поставить или снять "
+            "оценку. Endpoint при этом знал, из каких источников берётся ответ.",
+            "`ProfileFacade` прячет эту подсистему за одним методом. API больше не "
+            "знает ни про модели, ни про сериализацию, ни про запасной вариант с "
+            "текстовой колонкой аллергий.",
         ],
         "before_text": (
-            "До модернизации сборка профиля жила в сервисе оценок и дублировала "
-            "правило «нормализованная таблица важнее текстовой колонки». Новое поле "
-            "профиля требовало правки сервиса и endpoint."
+            "Сборка профиля жила в сервисе оценок и повторяла правило "
+            "«нормализованная таблица важнее текстовой колонки». Новое поле профиля "
+            "требовало правки сервиса и endpoint."
         ),
         "before_caption": "Листинг 1 – Сборка профиля до модернизации (rating_service.py)",
         "before_code": '''
@@ -923,7 +957,8 @@ class ProfileFacade:
         if user is None:
             raise Unauthorized("User from the token does not exist")
         ...
-        return {"liked": ..., "disliked": ..., "allergies": ..., "ratings": [...]}
+        return {"liked": ..., "disliked": ...,
+                "allergies": ..., "ratings": [...]}
 
 
 # app/api/ratings.py
@@ -933,6 +968,10 @@ return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
             "Добавлен `app/services/profile_facade.py`; из "
             "`app/services/rating_service.py` удалён `preferences` и лишние импорты; "
             "`app/api/ratings.py` вызывает фасад. Форма ответа не изменилась."
+        ),
+        "limits_text": (
+            "Фасад не кэширует профиль: каждый запрос по-прежнему читает пользователя, "
+            "оценки и аллергии из базы."
         ),
         "tests_text": (
             "`tests/test_profile_facade.py` содержит 4 проверки: сборка оценок и "
@@ -946,13 +985,14 @@ return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
             ["Тестов на профиль", "0", "4"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает профиль как часть слоя сервисов, связанную "
-            "с моделями пользователей и оценок.",
-            "Разбор по SOLID выявил нарушение SRP в сервисе оценок и широкий интерфейс "
-            "подсистемы профиля.",
-            "Фасад собрал профиль в одном методе, endpoint перестал знать о моделях; "
-            "контракт GET /profile/preferences сохранён.",
-            "Новое поле профиля теперь добавляется в фасад, без правки сервиса оценок.",
+            "Профиль на схеме связан с моделями пользователей и оценок, но endpoint "
+            "не должен знать об этом напрямую.",
+            "`rating_service.preferences` смешивал оценки с профилем и повторял "
+            "правило отката аллергий.",
+            "`ProfileFacade` собрал профиль в одном методе; `rating_service` "
+            "занимается только оценками.",
+            "Ответ `GET /profile/preferences` не изменился; 4 новых теста проверяют "
+            "приоритет нормализованных аллергий и ошибку пользователя.",
         ],
     },
     {
@@ -963,39 +1003,42 @@ return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
         "title": "Цепочка обязанностей",
         "focus_title": "3.1. SRP и OCP: одно правило – одно звено",
         "focus": [
-            "`recipe_service._validated` проверял пять полей одним литералом. Порядок "
-            "проверок важен, но был спрятан в порядке ключей, а новое правило требовало "
-            "правки литерала в середине функции.",
-            "Цепочка делит проверки на звенья: каждое отвечает за своё поле и либо "
-            "передаёт запрос дальше, либо останавливает его ошибкой. Порядок и тексты "
-            "ошибок сохранены.",
+            "`recipe_service._validated` проверял пять полей одним словарным литералом. "
+            "Порядок проверок был важен, но держался на порядке ключей; новое правило "
+            "снова вело в середину функции.",
+            "В цепочке каждое звено проверяет своё поле и передаёт запрос дальше либо "
+            "останавливает его ошибкой. Порядок проверок и тексты ошибок остались "
+            "прежними.",
         ],
         "before_text": (
-            "До модернизации четыре однотипных вызова `require_string` и один "
-            "`optional_int_in_range` стояли в одном словарном литерале; новая проверка "
-            "требовала перечитать весь литерал."
+            "Четыре одинаковых вызова `require_string` и один `optional_int_in_range` "
+            "стояли в одном литерале. Новая проверка заставляла перечитывать весь блок."
         ),
         "before_caption": "Листинг 1 – Валидация до модернизации (recipe_service.py)",
         "before_code": '''
 def _validated(payload: dict) -> dict:
     return {
-        "name": require_string(payload, "name", max_length=MAX_RECIPE_NAME_LENGTH),
+        "name": require_string(
+            payload, "name", max_length=MAX_RECIPE_NAME_LENGTH
+        ),
         "ingredients": require_string(payload, "ingredients",
                                      max_length=MAX_TEXT_FIELD_LENGTH),
         "instructions": require_string(payload, "instructions",
                                        max_length=MAX_INSTRUCTION_LENGTH),
-        "difficulty_level": require_string(payload, "difficulty_level",
-                                           max_length=MAX_DIFFICULTY_LENGTH),
+        "difficulty_level": require_string(
+            payload, "difficulty_level",
+            max_length=MAX_DIFFICULTY_LENGTH),
         "cooking_time_minutes": optional_int_in_range(
             payload, "cooking_time_minutes",
-            minimum=MIN_COOKING_TIME_MINUTES, maximum=MAX_COOKING_TIME_MINUTES),
+            minimum=MIN_COOKING_TIME_MINUTES,
+            maximum=MAX_COOKING_TIME_MINUTES),
     }
 ''',
         "after_text": (
-            "Появились `ValidationHandler`, `RequiredTextHandler`, "
-            "`OptionalIntRangeHandler` и `ValidationChain`. `build_recipe_input_chain` "
-            "собирает звенья в прежнем порядке, `validate_recipe_payload` запускает "
-            "первое."
+            "В `recipe_validation.py` добавлены `ValidationHandler`, "
+            "`RequiredTextHandler`, `OptionalIntRangeHandler` и `ValidationChain`. "
+            "`build_recipe_input_chain` собирает звенья в прежнем порядке, "
+            "`validate_recipe_payload` запускает первое."
         ),
         "after_caption": "Листинг 2 – Цепочка и вызов из сервиса (recipe_validation.py)",
         "after_code": '''
@@ -1012,12 +1055,18 @@ def build_recipe_input_chain() -> ValidationChain:
 
 
 # recipe_service.py
-recipe_id = recipes_model.create_recipe(db, validate_recipe_payload(payload))
+recipe_id = recipes_model.create_recipe(
+    db, validate_recipe_payload(payload)
+)
 ''',
         "files_text": (
             "Добавлен `app/services/recipe_validation.py`; из "
             "`app/services/recipe_service.py` удалён `_validated`, оба метода CRUD "
             "вызывают `validate_recipe_payload`. Тесты API рецептов не менялись."
+        ),
+        "limits_text": (
+            "Цепочка проверяет только схему `RecipeInput`. Пользовательские рецепты "
+            "из `user_recipe_service` валидируются отдельно, их цепочка не затрагивает."
         ),
         "tests_text": (
             "`tests/test_recipe_validation.py` содержит 12 проверок: нормализация, "
@@ -1031,14 +1080,13 @@ recipe_id = recipes_model.create_recipe(db, validate_recipe_payload(payload))
             ["Тестов на валидацию рецепта", "0", "12"],
         ],
         "conclusions": [
-            "Схема архитектуры показывает, что валидация относится к слою сервисов и "
-            "не зависит от HTTP-слоя.",
-            "Разбор по SOLID выявил нарушение SRP: одна функция отвечала за пять "
-            "правил, а порядок проверок был неявным.",
-            "Цепочка вынесла правила в отдельные звенья и сохранила порядок ошибок; "
-            "контракт POST и PUT /recipes не изменился.",
-            "Новое правило теперь добавляется классом и элементом цепочки, без правки "
-            "существующих проверок.",
+            "Валидация рецепта относится к слою сервисов и не зависит от Flask.",
+            "`_validated` держал пять правил в одном литерале, а порядок проверок был "
+            "неявным.",
+            "Цепочка из `RequiredTextHandler` и `OptionalIntRangeHandler` сохранила "
+            "порядок и тексты ошибок.",
+            "`POST` и `PUT /recipes` отвечают как раньше; 12 тестов проверяют поля, "
+            "границы и расширение цепочки.",
         ],
     },
 ]
@@ -1066,6 +1114,7 @@ def build_individual(variant: dict) -> Path:
     builder.p(variant["after_text"])
     builder.code(variant["after_caption"], variant["after_code"])
     builder.p(variant["files_text"])
+    builder.p(variant["limits_text"])
 
     builder.h2("4.3. Проверка")
     builder.p(variant["tests_text"])
@@ -1092,19 +1141,19 @@ def build_individual(variant: dict) -> Path:
 def add_extra_goal(builder: ReportBuilder) -> None:
     builder.h1("1. Цель работы")
     builder.p(
-        "Цель работы – составить схему архитектуры Recepie-book, разобрать решения по "
-        "SOLID и добавить паттерны, оставшиеся без персональных вариантов. В команде "
-        "шесть человек, поэтому варианты 2, 3 и 9 выполнены дополнительно одной "
-        "веткой и описаны в этом сводном отчёте. Контракт API и схема БД не менялись."
+        "Нужно собрать схему архитектуры Recepie-book, разобрать её по SOLID и "
+        "закрыть варианты 2, 3 и 9, которые остались без персональных владельцев. В "
+        "команде шесть человек, поэтому эти три паттерна сделаны одной веткой. "
+        "Контракт API и схема БД не менялись."
     )
-    builder.p("Задачи работы:")
+    builder.p("Для этого нужно:")
     builder.numbered(
         [
-            "описать компоненты, блоки и связи приложения;",
-            "отметить существующие паттерны и архитектурные ограничения;",
-            "разобрать решения по пяти принципам SOLID;",
+            "разложить приложение на компоненты и показать связи между ними;",
+            "записать, какие паттерны уже есть и где архитектура мешает расширению;",
+            "проверить пять принципов SOLID на текущем коде;",
             "добавить локатор сервисов, наблюдателя и строителя;",
-            "проверить поведение тестами и оценить эффект каждого паттерна.",
+            "прогнать тесты и посмотреть, что даёт каждый паттерн.",
         ]
     )
 
@@ -1116,9 +1165,9 @@ def add_extra_architecture(builder: ReportBuilder) -> None:
 def add_extra_solid(builder: ReportBuilder) -> None:
     builder.h1("3. Разбор архитектуры по SOLID")
     builder.p(
-        "Разбор проведён по коду после пяти спринтов и сверен с openapi.yaml и "
-        "тестами. Таблица 3 показывает состояние пяти принципов; выбранные для "
-        "дополнительных вариантов паттерны усиливают DIP, OCP и SRP."
+        "Код после пятого спринта сверен с openapi.yaml и тестами. Таблица 3 "
+        "фиксирует состояние пяти принципов; дополнительные варианты затрагивают DIP, "
+        "OCP и SRP."
     )
     builder.table(
         "Соответствие архитектуры принципам SOLID",
@@ -1129,10 +1178,9 @@ def add_extra_solid(builder: ReportBuilder) -> None:
     )
     builder.h2("3.1. Принципы, которые усиливают дополнительные варианты")
     builder.p(
-        "Локатор сервисов усиливает DIP: потребитель получает зависимость по имени, а "
-        "не читает внутренний словарь приложения. Наблюдатель усиливает OCP: новое "
-        "действие на событие добавляется подпиской, без правки сервиса. Строитель "
-        "усиливает SRP: сборка сложного ответа отделена от оркестрации корзины."
+        "Локатор сервисов снимает зависимость от внутреннего словаря приложения "
+        "(DIP). Наблюдатель даёт точку расширения без правки сервиса (OCP). Строитель "
+        "отделяет сборку ответа от оркестрации корзины (SRP)."
     )
 
 
@@ -1159,10 +1207,10 @@ limiter = current_app.extensions.get("rate_limiter")
     )
     builder.h2("4.2. Что изменено")
     builder.p(
-        "Появился `ServiceLocator` с методами `register`, `register_factory`, `get`, "
-        "`override` и `names`. Локатор создаётся в `create_app`, живёт в "
-        "`app.extensions[\"services\"]`, а `context.get_service` стал единственным "
-        "способом получить сервис. `get_db` и `get_settings` – тонкие обёртки."
+        "`ServiceLocator` даёт методы `register`, `register_factory`, `get`, "
+        "`override` и `names`. Локатор создаётся в `create_app` и лежит в "
+        "`app.extensions[\"services\"]`; `context.get_service` теперь единственный "
+        "способ получить сервис. `get_db` и `get_settings` – тонкие обёртки."
     )
     builder.code(
         "Листинг 2 – Регистрация сервисов и доступ по имени (app/__init__.py, context.py)",
@@ -1179,6 +1227,10 @@ def get_service(name: str, app: Flask | None = None):
     target = app or current_app
     return target.extensions["services"].get(name)
 ''',
+    )
+    builder.p(
+        "Локатор живёт в процессе приложения. Несколько процессов не делят один "
+        "реестр, для них понадобился бы внешний реестр сервисов."
     )
     builder.h2("4.3. Проверка")
     builder.p(
@@ -1235,8 +1287,16 @@ class EventBus:
             try:
                 handler(event, payload)
             except Exception:
-                logger.warning("Observer for event %s failed", event, exc_info=True)
+                logger.warning(
+                    "Observer for event %s failed",
+                    event,
+                    exc_info=True,
+                )
 ''',
+    )
+    builder.p(
+        "События и подписчики хранятся в памяти процесса: после перезапуска они "
+        "исчезают, а доставка не гарантируется."
     )
     builder.h2("5.3. Проверка")
     builder.p(
@@ -1274,19 +1334,20 @@ return {"message": f"Cart with {len(matched)} product(s) is ready",
     )
     builder.h2("6.2. Что изменено")
     builder.p(
-        "Появился `CartBuilder`: `add` добавляет строку и товар, `skip` запоминает "
-        "ингредиент без товара, `set_link` сохраняет ссылку, `build` отдаёт тело "
-        "ответа. Списки товаров и совпадений отдаются копиями, поэтому вызывающий код "
-        "не может изменить состояние builder."
+        "`CartBuilder` собирает ответ по шагам: `add` добавляет строку и товар, "
+        "`skip` запоминает ингредиент без товара, `set_link` сохраняет ссылку, "
+        "`build` отдаёт тело ответа. Списки товаров и совпадений отдаются копиями, "
+        "поэтому вызывающий код не может изменить состояние builder."
     )
     builder.code(
         "Листинг 2 – Использование строителя (cart_service.py)",
         '''
 builder = CartBuilder()
 ...
-builder.add(ingredient=str(item["name"]), product_id=int(product["id"]),
-            product_name=_clean_text(product.get("name")),
-            quantity=quantity, price=_price(product), url=product.get("url"))
+builder.add(
+    ingredient=str(item["name"]), product_id=int(product["id"]),
+    product_name=_clean_text(product.get("name")),
+    quantity=quantity, price=_price(product), url=product.get("url"))
 ...
 builder.skip(str(item["name"]))
 ...
@@ -1295,6 +1356,10 @@ if not builder.products:
 builder.set_link(catalog.cart_link(builder.products))
 return builder.build()
 ''',
+    )
+    builder.p(
+        "Строитель собирает только ответ. Поиск товаров, количество упаковок и вызовы "
+        "каталога остались в `cart_service`."
     )
     builder.h2("6.3. Проверка")
     builder.p(
@@ -1315,11 +1380,6 @@ def build_extra() -> Path:
     add_variant_builder(builder)
 
     builder.h1("7. Выводы")
-    builder.p(
-        "Три дополнительных паттерна закрывают те же архитектурные ограничения, что и "
-        "основные варианты: зависимости становятся явными, расширение не требует "
-        "правки сервисов, а сборка сложного ответа отделена от оркестрации."
-    )
     builder.table(
         "Итог по дополнительным вариантам",
         ["Вариант", "Паттерн", "Что добавлено", "Тестов"],
@@ -1333,14 +1393,14 @@ def build_extra() -> Path:
     )
     builder.numbered(
         [
-            "Схема архитектуры и разбор SOLID общие для всех вариантов и показывают "
-            "места, где паттерны дают наибольший эффект.",
-            "Локатор сервисов заменил прямое чтение app.extensions единой точкой "
-            "доступа и упростил подмену зависимостей в тестах.",
-            "Наблюдатель отделил реакцию на оценку от сервиса оценок; падающий "
-            "наблюдатель не влияет на ответ API.",
-            "Строитель собрал ответ корзины в одном объекте; поведение POST /cart_link "
-            "сохранено, все тесты зелёные.",
+            "Схема и разбор SOLID общие для всех отчётов; варианты 2, 3 и 9 опираются "
+            "на те же границы слоёв.",
+            "Локатор заменил чтение `app.extensions` вызовом `get_service`; тесты "
+            "подменяют зависимости через `override`.",
+            "Наблюдатель отделил реакцию на оценку от `rating_service`; упавший "
+            "наблюдатель не меняет ответ API.",
+            "Строитель собрал ответ корзины в `CartBuilder`; `POST /cart_link` "
+            "отвечает как раньше.",
         ]
     )
 
