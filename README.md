@@ -309,6 +309,19 @@ python -m app.ml.model --from-db       # обучить на импортиро�
 python -m app.ml.evaluate              # метрики v1 против baseline, код возврата 1 при регрессе
 ```
 
+Сам артефакт в репозиторий не коммитится: он производный от датасета Povarenok, у которого
+не указана лицензия. После импорта каталога соберите его одной командой:
+
+```bash
+cd backend
+DATABASE_URL=postgresql://postgres:changeme@localhost:5432/mydatabase \
+  bash scripts/build_model.sh
+```
+
+Без файла сервис работает на bag-of-lemmas fallback, но `SMART_RECOMMENDATIONS_ENABLED=true`
+без артефакта не даст прироста из таблицы ниже. Скрипт также прогоняет `app.ml.evaluate` и
+падает, если v1 хуже baseline.
+
 Замер на корпусе `backend/tests/data/recommendation_sample.json` (120 рецептов, 813 запросов,
 leave-one-ingredient-out, `k = 5`):
 
