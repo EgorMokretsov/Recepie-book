@@ -1,4 +1,5 @@
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
+import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 
 import { ROUTES } from '../../app/routes';
@@ -12,6 +13,15 @@ interface SiteHeaderProps {
   variant: HeaderVariant;
 }
 
+const NAV_ITEMS = [
+  { to: ROUTES.fridge, label: 'Мой холодильник' },
+  { to: ROUTES.search, label: 'Поиск' },
+  { to: ROUTES.recommendations, label: 'Рекомендации' },
+  { to: ROUTES.preferences, label: 'Предпочтения' },
+  { to: ROUTES.favorites, label: 'Избранное' },
+  { to: ROUTES.myRecipes, label: 'Мои рецепты' },
+] as const;
+
 /**
  * Header of both frames. Every navigation item is a real link now (fridge, search,
  * recommendations, favourites, preference profile); the active pill is driven by the
@@ -20,7 +30,9 @@ interface SiteHeaderProps {
 export default function SiteHeader({ variant }: SiteHeaderProps) {
   const { email, logout } = useAuth();
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const isRegister = pathname === ROUTES.register;
+  const closeMenu = () => setMenuOpen(false);
   const displayName = email ?? 'Аккаунт';
   const initials = email ? email.slice(0, 2).toUpperCase() : 'АК';
 
@@ -41,25 +53,26 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
         ) : (
           <>
             <nav className={styles.nav} aria-label="Основная навигация">
-              <NavLink to={ROUTES.fridge} className={styles.navItem}>
-                Мой холодильник
-              </NavLink>
-              <NavLink to={ROUTES.search} className={styles.navItem}>
-                Поиск
-              </NavLink>
-              <NavLink to={ROUTES.recommendations} className={styles.navItem}>
-                Рекомендации
-              </NavLink>
-              <NavLink to={ROUTES.preferences} className={styles.navItem}>
-                Предпочтения
-              </NavLink>
-              <NavLink to={ROUTES.favorites} className={styles.navItem}>
-                Избранное
-              </NavLink>
-              <NavLink to={ROUTES.myRecipes} className={styles.navItem}>
-                Мои рецепты
-              </NavLink>
+              {NAV_ITEMS.map((item) => (
+                <NavLink key={item.to} to={item.to} className={styles.navItem}>
+                  {item.label}
+                </NavLink>
+              ))}
             </nav>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? (
+                <X size={22} aria-hidden="true" />
+              ) : (
+                <Menu size={22} aria-hidden="true" />
+              )}
+            </button>
             <div className={styles.user}>
               <span className={styles.userName} title={displayName}>
                 {displayName}
@@ -67,7 +80,10 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
               <button
                 type="button"
                 className={styles.userButton}
-                onClick={logout}
+                onClick={() => {
+                  closeMenu();
+                  logout();
+                }}
                 aria-label="Выйти"
                 title="Выйти"
               >
@@ -80,6 +96,21 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
           </>
         )}
       </div>
+
+      {variant === 'app' && menuOpen ? (
+        <nav id="mobile-navigation" className={styles.mobileNav} aria-label="Мобильная навигация">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={styles.mobileNavItem}
+              onClick={closeMenu}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
     </header>
   );
 }

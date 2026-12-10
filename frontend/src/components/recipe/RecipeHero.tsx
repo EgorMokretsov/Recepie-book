@@ -30,10 +30,12 @@ export default function RecipeHero({
     .filter((item) => item.available === false)
     .map((item) => item.name);
 
+  const photo = recipe.steps.find((step) => step.imageUrl)?.imageUrl ?? recipeHero;
+
   return (
     <section className={styles.hero} aria-labelledby="recipe-title">
       <div className={styles.media}>
-        <img className={styles.image} src={recipeHero} alt={`Фотография блюда «${recipe.title}»`} />
+        <img className={styles.image} src={photo} alt={`Фотография блюда «${recipe.title}»`} />
       </div>
 
       <div className={styles.content}>

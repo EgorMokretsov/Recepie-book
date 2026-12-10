@@ -44,6 +44,13 @@ echo "Importing $dataset (limit: $limit)"
 python -m app.migrate
 python -m app.importer --dataset "$dataset" --limit "$limit" --batch-size 1000
 
+if [[ "${ENRICH:-0}" != "0" ]]; then
+  echo "Enriching $ENRICH recipe(s) from the source pages"
+  if ! python -m app.importer --enrich --limit "$ENRICH" --delay "${ENRICH_DELAY:-0.5}"; then
+    echo "Enrichment failed; the catalogue is imported without steps and photos" >&2
+  fi
+fi
+
 python - <<'PY'
 from app.config import Settings
 from app.db import Database
