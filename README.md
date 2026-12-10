@@ -132,7 +132,9 @@ npm run dev                   # http://localhost:3000
 | `SMART_RECOMMENDATIONS_ENABLED` | включить TF-IDF + KNN вместо базового ранжирования |
 | `SMART_RECOMMENDATIONS_ARTIFACT` | путь к артефакту модели |
 | `VKUSVILL_MCP_*` | адрес, таймаут и флаг интеграции |
-| `RATE_LIMIT_*` | лимит запросов на login/register и легаси-маршруты `POST /recipes`, `POST /user_preferences` |
+| `RATE_LIMIT_*` | лимит запросов на login/register и легаси-маршруты |
+| `LEGACY_API_ENABLED` | включает старые многопользовательские маршруты; по умолчанию `false` |
+| `TRUST_PROXY_HEADERS` | доверять `X-Forwarded-For`; только за своим reverse proxy |
 
 Полный список — в `.env.example` и `backend/.env.example`.
 
@@ -186,16 +188,17 @@ npm run typecheck && npm run lint && npm run format:check && npm run build
 
 Текущее состояние:
 
-- backend: **281 тест**, покрытие **89,8 %** строк;
-- frontend: **115 тестов**, покрытие **90,49 %** строк и **80,49 %** ветвей;
+- backend: **284 теста**, покрытие **89,8 %** строк;
+- frontend: **121 тест**, покрытие **90,7 %** строк и **80,53 %** ветвей;
 - CI: `backend-tests.yml`, `backend-smart-recommendations-ci.yml`, `frontend-ci.yml`,
   `docker-image.yml`.
 
 ## Ограничения MVP
 
-- публичный деплой требует отдельной подготовки: `POST /recipes` и `POST /user_preferences`
-  остаются легаси-маршрутами без токена (хотя и с rate limit); JWT-секрет в compose теперь
-  обязателен;
+- старые многопользовательские маршруты (`/fridge_items`, `/delete_expired_products`,
+  `/user_preferences`, `POST /recipes`) выключены по умолчанию: они работали без токена и
+  давали доступ к чужим данным. Включаются только через `LEGACY_API_ENABLED=true` для
+  старых клиентов;
 - лимитер запросов и кэш ВкусВилла живут в памяти процесса и не общие для нескольких воркеров;
 - у ВкусВилла нет OAuth: недоступны персональные скидки и наличие по адресу, не больше
   10 ингредиентов за клик, количество упаковок — оценка;
@@ -213,4 +216,5 @@ npm run typecheck && npm run lint && npm run format:check && npm run build
 - [Аллергены](docs/allergen-filter.md);
 - [Таймеры](docs/timer.md);
 - [Схема БД](docs/db_schema.md);
-- [Практика 6: архитектура и SOLID](docs/pract6/README.md).
+- [Практика 6: архитектура и SOLID](docs/pract6/README.md);
+- [Аудит безопасности MVP](docs/security-audit.md).

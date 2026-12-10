@@ -100,6 +100,10 @@ class Settings:
         self.vkusvill_mcp_timeout = _as_int(
             env.get("VKUSVILL_MCP_TIMEOUT"), DEFAULT_VKUSVILL_MCP_TIMEOUT
         )
+        # The old multi-user routes (fridge_items, user_preferences, POST /recipes) are
+        # kept for the published contract but are off unless a deployment opts in.
+        self.legacy_api_enabled = _as_bool(env.get("LEGACY_API_ENABLED"), False)
+        self.trust_proxy_headers = _as_bool(env.get("TRUST_PROXY_HEADERS"), False)
         self.rate_limit_enabled = _as_bool(env.get("RATE_LIMIT_ENABLED"), False)
         self.rate_limit_max_requests = _as_int(
             env.get("RATE_LIMIT_MAX_REQUESTS"), DEFAULT_RATE_LIMIT_MAX_REQUESTS
