@@ -74,7 +74,28 @@ function renderRecipe(path = '/recipes/42') {
   );
 }
 
-function mockFetch(recipe: RecipeDto = RECIPE, fridge: unknown[] = FRIDGE) {
+function mockFetch(
+  recipe: RecipeDto = RECIPE,
+  fridge: unknown[] = FRIDGE,
+  cart: { status: number; body: unknown } = {
+    status: 200,
+    body: {
+      message: 'Cart with 1 product(s) is ready',
+      link: 'https://vkusvill.ru/mobile?basket&share=test',
+      matched: [
+        {
+          ingredient: 'Оливковое масло',
+          product_id: 1,
+          product_name: 'Масло оливковое 500 мл',
+          price: 500,
+          url: null,
+          quantity: 1,
+        },
+      ],
+      unmatched: ['Соль'],
+    },
+  },
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/recipes/42')) {
@@ -85,6 +106,9 @@ function mockFetch(recipe: RecipeDto = RECIPE, fridge: unknown[] = FRIDGE) {
     }
     if (url.includes('/profile/fridge')) {
       return jsonResponse(fridge);
+    }
+    if (url.includes('/cart_link')) {
+      return jsonResponse(cart.body, cart.status);
     }
     return jsonResponse({ error: 'Not found' }, 404);
   });
@@ -113,6 +137,20 @@ describe('recipe page', () => {
     expect(screen.getByText('2 порции')).toBeInTheDocument();
   });
 
+  it('uses the first step photo as the hero image and falls back to the illustration', async () => {
+    const withPhoto = {
+      ...RECIPE,
+      steps: [{ ...RECIPE.steps[0], image_url: 'https://example.test/dish.jpg' }, RECIPE.steps[1]],
+    };
+    mockFetch(withPhoto);
+    renderRecipe();
+
+    const image = await screen.findByRole('img', {
+      name: 'Фотография блюда «Овощная паста с томатами»',
+    });
+    expect(image).toHaveAttribute('src', 'https://example.test/dish.jpg');
+  });
+
   it('summarises the fridge and lists the scaled ingredients', async () => {
     mockFetch();
     renderRecipe();
@@ -125,6 +163,62 @@ describe('recipe page', () => {
     expect(within(card).getByText('200 г')).toBeInTheDocument();
     expect(within(card).getByText('4 шт.')).toBeInTheDocument();
     expect(within(card).getByText('по вкусу')).toBeInTheDocument();
+  });
+
+  it('builds a Vkusvill cart from the recipe page', async () => {
+    const user = userEvent.setup();
+    mockFetch();
+    renderRecipe();
+
+    await screen.findByRole('heading', { level: 1, name: 'Овощная паста с томатами' });
+    await user.click(screen.getByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    expect(await screen.findByText('Cart with 1 product(s) is ready')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Открыть корзину ВкусВилл' })).toHaveAttribute(
+      'href',
+      'https://vkusvill.ru/mobile?basket&share=test',
+    );
+    expect(screen.getByText('Не нашлось: Соль')).toBeInTheDocument();
+  });
+
+  it('explains when the Vkusvill integration is disabled', async () => {
+    const user = userEvent.setup();
+    mockFetch(RECIPE, FRIDGE, { status: 503, body: { error: 'disabled' } });
+    renderRecipe();
+
+    await screen.findByRole('heading', { level: 1, name: 'Овощная паста с томатами' });
+    await user.click(screen.getByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Интеграция с ВкусВилл выключена на этом стенде.',
+    );
+  });
+
+  it('reports a Vkusvill outage without hiding the recipe', async () => {
+    const user = userEvent.setup();
+    mockFetch(RECIPE, FRIDGE, { status: 502, body: { error: 'upstream' } });
+    renderRecipe();
+
+    await screen.findByRole('heading', { level: 1, name: 'Овощная паста с томатами' });
+    await user.click(screen.getByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ВкусВилл сейчас не отвечает. Попробуйте позже.',
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Овощная паста с томатами' }),
+    ).toBeInTheDocument();
+  });
+
+  it('returns to the login screen when the cart request is unauthorized', async () => {
+    const user = userEvent.setup();
+    mockFetch(RECIPE, FRIDGE, { status: 401, body: { error: 'unauthorized' } });
+    renderRecipe();
+
+    await screen.findByRole('heading', { level: 1, name: 'Овощная паста с томатами' });
+    await user.click(screen.getByRole('button', { name: 'Собрать корзину ВкусВилл' }));
+
+    expect(await screen.findByRole('heading', { name: 'С возвращением!' })).toBeInTheDocument();
   });
 
   it('recalculates ingredients and nutrition when the servings change', async () => {

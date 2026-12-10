@@ -140,3 +140,55 @@ a.navItem {
     display: none;
   }
 }
+
+/* Mobile/tablet navigation: the desktop nav is hidden, so the burger opens this panel. */
+.menuButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+}
+
+.menuButton:hover {
+  background: var(--color-surface-muted);
+}
+
+.mobileNav {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .menuButton {
+    display: inline-flex;
+  }
+
+  .mobileNav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: 0 var(--gutter) var(--space-4);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .mobileNavItem {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-size: var(--text-base);
+    text-decoration: none;
+  }
+
+  .mobileNavItem:hover,
+  .mobileNavItem[aria-current='page'] {
+    background: var(--color-surface-muted);
+    color: var(--color-ink);
+  }
+}

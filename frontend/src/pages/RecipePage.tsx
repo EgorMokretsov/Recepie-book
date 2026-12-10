@@ -16,6 +16,7 @@ import IngredientsCard from '../components/recipe/IngredientsCard';
 import NutritionCard from '../components/recipe/NutritionCard';
 import PortionControl from '../components/recipe/PortionControl';
 import RatingButtons from '../components/recipe/RatingButtons';
+import RecipeCart from '../components/recipe/RecipeCart';
 import TimerDialog from '../components/recipe/TimerDialog';
 import TimersPanel from '../components/recipe/TimersPanel';
 import RecipeHero from '../components/recipe/RecipeHero';
@@ -492,6 +493,12 @@ export default function RecipePage() {
             onBaseServingsChange={handleBaseServingsChange}
           />
           <IngredientsCard recipe={view} />
+          <RecipeCart
+            token={token}
+            recipeId={Number(recipeId)}
+            servings={selectedServings}
+            onUnauthorized={logout}
+          />
           <NutritionCard
             nutrition={nutrition}
             source={recipe?.nutrition?.source ?? null}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -156,6 +156,23 @@ describe('app routing', () => {
 
     expect(screen.getByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
     expect(screen.getByText('Меньше лишних покупок. Больше вкусных идей.')).toBeInTheDocument();
+  });
+
+  it('opens the mobile navigation and closes it after a link', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([])));
+    renderAt('/fridge');
+
+    await screen.findByRole('heading', { name: 'Мой холодильник' });
+    expect(screen.queryByRole('navigation', { name: 'Мобильная навигация' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Открыть меню' }));
+    const menu = screen.getByRole('navigation', { name: 'Мобильная навигация' });
+    const search = within(menu).getByRole('link', { name: 'Поиск' });
+    expect(search).toHaveAttribute('href', '/search');
+
+    await user.click(search);
+    expect(screen.queryByRole('navigation', { name: 'Мобильная навигация' })).toBeNull();
   });
 
   it('logs out from the header and returns to the login screen', async () => {
