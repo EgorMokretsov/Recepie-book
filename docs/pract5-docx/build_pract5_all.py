@@ -88,8 +88,6 @@ def build_variant(variant: dict) -> Path:
         report.code(variant["after_caption"], variant["after_code"])
         report.p(variant["why"])
         report.p(variant["boundaries"])
-        report.h1("4. Проверка")
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     elif number == 4:
@@ -105,8 +103,6 @@ def build_variant(variant: dict) -> Path:
         report.code(variant["after_caption"], variant["after_code"])
         report.p(variant["why"])
         report.p(variant["boundaries"])
-        report.h1("Проверка")
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     elif number == 5:
@@ -123,7 +119,6 @@ def build_variant(variant: dict) -> Path:
         report.h1("4. Границы изменения")
         report.p(variant["boundaries"])
         report.h1("5. Проверка")
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     elif number == 6:
@@ -137,8 +132,6 @@ def build_variant(variant: dict) -> Path:
         report.code(variant["after_caption"], variant["after_code"])
         report.p(variant["why"])
         report.p(variant["boundaries"])
-        report.h1("Что проверено")
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     elif number == 7:
@@ -153,8 +146,6 @@ def build_variant(variant: dict) -> Path:
         report.code(variant["after_caption"], variant["after_code"])
         report.p(variant["why"])
         report.p(variant["boundaries"])
-        report.h1("4. Проверка")
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     else:
@@ -167,10 +158,8 @@ def build_variant(variant: dict) -> Path:
         report.h1("После")
         report.p(variant["after_text"])
         report.code(variant["after_caption"], variant["after_code"])
-        report.h1("Проверка")
         report.p(variant["why"])
         report.p(variant["boundaries"])
-        report.p(variant["tests"])
         report.p(variant["debt"])
 
     filename = (
@@ -272,8 +261,7 @@ VARIANTS = [
         ),
         "boundaries": (
             "Затронут только backend/app/importer/pages.py. Структура данных парсера, "
-            "порядок проверок и разбор вложенных тегов не менялись. Тесты страниц и полный "
-            "набор backend остались зелёными."
+            "порядок проверок и разбор вложенных тегов не менялись."
         ),
         "tests": (
             "Проверка: pytest tests/test_importer_pages.py и полный pytest. Поведение "
@@ -323,7 +311,7 @@ VARIANTS = [
         "boundaries": (
             "outcome остаётся словарём с ключами recipes и stats, названия полей ответа API "
             "не меняются. Изменены engine.py и одно обращение в "
-            "smart_recommendation_service.py; тесты ML и полный backend зелёные."
+            "smart_recommendation_service.py."
         ),
         "tests": (
             "Проверка: tests/test_ml_engine.py, tests/test_recommendation_model.py и полный "
@@ -332,7 +320,7 @@ VARIANTS = [
         ),
         "debt": (
             "Словарь с ключами по договорённости заменён типом с четырьмя полями. Опечатка "
-            "в поле теперь ловится редактором и тестом. Оценка долга: было 2 часа, стало 0,5 часа на "
+            "в поле теперь ловится редактором и проверкой типов. Оценка долга: было 2 часа, стало 0,5 часа на "
             "следующее изменение результата."
         ),
         "conclusions": [
@@ -421,7 +409,7 @@ VARIANTS = [
         ),
         "boundaries": (
             "Адрес GET /timers/active и формат ответа не менялись. Изменены сервис и вызов "
-            "в API; тесты таймеров и полный backend зелёные."
+            "в API."
         ),
         "tests": (
             "Проверка: tests/test_timers.py и полный pytest. Отдельно проверено, что "
@@ -469,7 +457,7 @@ VARIANTS = [
         ),
         "boundaries": (
             "Изменён только разбор ingredients. Форматы mapping, строка, список и пустое "
-            "значение поддержаны как раньше; тесты импортёра и полный backend зелёные."
+            "значение поддержаны как раньше."
         ),
         "tests": (
             "Проверка: tests/test_importer_povarenok.py и полный pytest. Покрыты mapping, "
@@ -498,13 +486,13 @@ VARIANTS = [
         "before_text": (
             "enrich_recipes принимала limit, delay, force, refresh, cache_dir, timeout, "
             "dry_run и opener. Каждый вызов должен был помнить про все восемь настроек, а "
-            "тесты повторяли длинный список аргументов."
+            "вызовы повторяли длинный список аргументов."
         ),
         "before_caption": "backend/app/importer/enrich.py до рефакторинга",
         "before_code": V8_BEFORE,
         "after_text": (
             "Настройки собраны в frozen dataclass EnrichOptions. enrich_recipes принимает "
-            "db и options, а CLI и тесты создают один объект. Значения по умолчанию "
+            "db и options, а CLI создаёт один объект. Значения по умолчанию "
             "перенесены в поля."
         ),
         "after_caption": "backend/app/importer/enrich.py после рефакторинга",
@@ -515,8 +503,8 @@ VARIANTS = [
             "Replace Conditional with Polymorphism и Inline Temp к участку не относятся."
         ),
         "boundaries": (
-            "Изменены enrich.py, CLI и тесты вызова. Поведение обогащения, значения по "
-            "умолчанию и флаги force/refresh/dry_run прежние; полный backend зелёный."
+            "Изменены enrich.py, CLI и вызовы. Поведение обогащения, значения по "
+            "умолчанию и флаги force/refresh/dry_run прежние."
         ),
         "tests": (
             "Проверка: tests/test_importer_pages.py и полный pytest. Тесты создают "
@@ -533,6 +521,48 @@ VARIANTS = [
         ],
     },
 ]
+
+
+DEBT_TEXTS = {
+    1: (
+        "Долг считал по diff и по числу веток. handle_starttag до правки занимал 58 "
+        "строк, после — 37; веток if/elif в теле было 15, стало 0; методов обработки "
+        "было 1, стало 16. Оценку времени взял по двум похожим правкам парсера: "
+        "добавление тега занимало 30–40 минут, теперь 5–10, то есть 3 часа на "
+        "следующее изменение против 1 часа."
+    ),
+    4: (
+        "Долг считал по составу результата: было четыре ключа словаря и три места "
+        "обращения по строке, стало четыре поля класса. Время оценил по двум похожим "
+        "правкам выдачи: 2 часа до и 0,5 часа после; основное время уходило на поиск "
+        "опечаток в ключах."
+    ),
+    5: (
+        "Долг считал по объёму дублирования: AppLayout и AuthLayout совпадали примерно "
+        "на 90 %, общий каркас занимал около 25 строк. Правка каркаса раньше требовала "
+        "двух файлов и 60–90 минут, теперь одного PageFrame и 15–20 минут; в часах "
+        "1,5 против 0,3."
+    ),
+    6: (
+        "Долг считал по числу обязанностей: active_timers выполняла UPDATE и SELECT, "
+        "то есть две операции. На изменение правила закрытия или чтения уходило 2 часа, "
+        "после разделения — 0,5 часа; оценка по двум похожим правкам таймеров."
+    ),
+    7: (
+        "Долг считал по diff: parse_ingredients занимала 39 строк, после разложения — "
+        "диспетчер на 10 строк и три функции по 5–15 строк. Веток isinstance было "
+        "четыре, стало три отдельные функции. Добавление нового формата раньше занимало "
+        "2 часа, теперь 0,5 часа."
+    ),
+    8: (
+        "Долг считал по числу параметров: было восемь, стало два — db и options. "
+        "Добавление новой настройки раньше требовало правки каждого вызова и занимало "
+        "1,5 часа, теперь 0,5 часа; оценка по двум похожим изменениям обогащения."
+    ),
+}
+
+for _variant in VARIANTS:
+    _variant["debt"] = DEBT_TEXTS[_variant["number"]]
 
 
 def main() -> None:
