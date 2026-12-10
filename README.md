@@ -48,19 +48,21 @@ docker compose up --build
 ### Демо-данные
 
 ```bash
-# 12 рецептов из репозитория: быстро, но для рекомендаций мало
-docker compose exec backend python -m app.importer \
-  --dataset tests/data/povarenok_sample.json
+# 2000 рецептов из backend/data/povarenok; если каталога нет — 12 тестовых
+docker compose exec backend bash scripts/seed_demo.sh
 
-# реальный каталог: нужен backend/data/povarenok или загрузка с Kaggle
-docker compose exec backend python -m app.importer \
-  --dataset data/povarenok --limit 2000 --batch-size 1000
-
-# артефакт TF-IDF для smart-режима (после импорта)
-docker compose exec backend bash scripts/build_model.sh
+# свой файл и лимит
+docker compose exec backend bash scripts/seed_demo.sh tests/data/povarenok_sample.json 12
 ```
 
-Для загрузки датасета нужны `KAGGLE_USERNAME` и `KAGGLE_KEY`; команда:
+Скрипт сам применяет миграции, импортирует каталог и печатает количество рецептов в базе.
+Для smart-режима добавьте `BUILD_MODEL=1`:
+
+```bash
+docker compose exec -e BUILD_MODEL=1 backend bash scripts/seed_demo.sh
+```
+
+Если датасета нет, скачайте его с Kaggle (нужны `KAGGLE_USERNAME` и `KAGGLE_KEY`):
 `python -m app.importer --download --destination data/povarenok`. Сырые данные в репозиторий
 не коммитятся.
 
@@ -139,7 +141,7 @@ backend/
     importer/       импорт Povarenok
     integrations/   клиент MCP ВкусВилла
   migrations/       SQL-миграции
-  scripts/          build_model.sh
+  scripts/          seed_demo.sh, build_model.sh
   tests/            pytest: API, БД, импортёр, ML
 frontend/src/
   pages/            экраны приложения
