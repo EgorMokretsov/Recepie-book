@@ -11,11 +11,19 @@ import { TOKEN_STORAGE_KEY } from '../auth/AuthContext';
  *
  * `fetch` is replaced, so the cases check the form's promises without a network: a
  * successful login stores the token and opens the fridge, a 401 shows a readable message,
- * the password toggle and the disabled registration controls stay intact.
+ * the password toggle works, and the registration screen signs the new user in.
  */
 function renderLogin() {
   return render(
     <MemoryRouter initialEntries={['/login']}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+function renderRegister() {
+  return render(
+    <MemoryRouter initialEntries={['/register']}>
       <App />
     </MemoryRouter>,
   );
@@ -111,14 +119,70 @@ describe('login page', () => {
     expect(window.localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
   });
 
-  it('marks both registration controls as unavailable', () => {
+  it('links to the registration screen from the header and the form', () => {
     renderLogin();
 
-    const controls = screen.getAllByRole('button', { name: 'Создать аккаунт' });
+    const links = screen.getAllByRole('link', { name: 'Создать аккаунт' });
 
-    expect(controls).toHaveLength(2); // the header link and the line under the form
-    for (const control of controls) {
-      expect(control).toHaveAttribute('aria-disabled', 'true');
+    expect(links).toHaveLength(2); // the header link and the line under the form
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/register');
+    }
+  });
+
+  it('registers a user and signs them in automatically', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/register')) {
+        return jsonResponse({ message: 'User registered successfully', user_id: 1 }, 201);
+      }
+      if (url.endsWith('/login')) {
+        return jsonResponse({ token: 'jwt-token' });
+      }
+      return jsonResponse([]);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderRegister();
+
+    expect(screen.getByRole('heading', { name: 'Создайте аккаунт' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Логин'), 'anna');
+    await user.type(screen.getByLabelText('Email'), 'anna@example.com');
+    await user.type(screen.getByLabelText('Пароль'), 'sup3r-secret');
+    await user.click(screen.getByRole('button', { name: 'Создать аккаунт' }));
+
+    expect(await screen.findByRole('heading', { name: 'Мой холодильник' })).toBeInTheDocument();
+    expect(window.localStorage.getItem(TOKEN_STORAGE_KEY)).toBe('jwt-token');
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/register'))).toBe(true);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/login'))).toBe(true);
+  });
+
+  it('shows a readable duplicate-account message', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(jsonResponse({ error: 'User with this email already exists' }, 400)),
+    );
+    renderRegister();
+
+    await user.type(screen.getByLabelText('Логин'), 'anna');
+    await user.type(screen.getByLabelText('Email'), 'anna@example.com');
+    await user.type(screen.getByLabelText('Пароль'), 'sup3r-secret');
+    await user.click(screen.getByRole('button', { name: 'Создать аккаунт' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Такой email или логин уже занят');
+    expect(window.localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
+  });
+
+  it('switches from registration back to login', () => {
+    renderRegister();
+
+    const links = screen.getAllByRole('link', { name: 'Войти' });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/login');
     }
   });
 

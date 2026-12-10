@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 
 import { ROUTES } from '../../app/routes';
 import { useAuth } from '../../auth/AuthContext';
@@ -19,6 +19,8 @@ interface SiteHeaderProps {
  */
 export default function SiteHeader({ variant }: SiteHeaderProps) {
   const { email, logout } = useAuth();
+  const { pathname } = useLocation();
+  const isRegister = pathname === ROUTES.register;
   const displayName = email ?? 'Аккаунт';
   const initials = email ? email.slice(0, 2).toUpperCase() : 'АК';
 
@@ -28,16 +30,13 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
         <Logo />
         {variant === 'auth' ? (
           <p className={styles.authAction}>
-            <span className={styles.authQuestion}>Впервые здесь?</span>
-            <button
-              type="button"
-              className={styles.authLink}
-              aria-disabled="true"
-              title="Регистрация появится позже"
-            >
-              Создать аккаунт
+            <span className={styles.authQuestion}>
+              {isRegister ? 'Уже есть аккаунт?' : 'Впервые здесь?'}
+            </span>
+            <Link to={isRegister ? ROUTES.login : ROUTES.register} className={styles.authLink}>
+              {isRegister ? 'Войти' : 'Создать аккаунт'}
               <ArrowRight size={16} aria-hidden="true" />
-            </button>
+            </Link>
           </p>
         ) : (
           <>

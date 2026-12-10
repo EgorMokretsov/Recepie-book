@@ -117,7 +117,8 @@
 .signupLink {
   color: var(--color-ink);
   font-weight: var(--weight-semibold);
-  cursor: default;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .signupLink:hover {

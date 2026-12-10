@@ -1,7 +1,7 @@
 import { ArrowRight, Leaf } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { ApiError } from '../api/client';
 import { ROUTES } from '../app/routes';
@@ -16,17 +16,25 @@ interface LoginLocationState {
   from?: string;
 }
 
+type AuthMode = 'login' | 'register';
+
+interface LoginPageProps {
+  mode?: AuthMode;
+}
+
 /**
- * Login screen of the mockup `frontend/design/03 — Вход.png`.
+ * Login and registration screen of the mockup `frontend/design/03 — Вход.png`.
  *
- * The form calls `POST /login`, stores the JWT through `AuthProvider` and returns the
- * user to the page they tried to open.  A 401 is shown as a readable message, not as a
- * raw API error; the password visibility toggle stays local to the field.
+ * The form calls `POST /login` or `POST /register`; after a successful registration it
+ * signs the user in immediately, so the new account lands on the fridge without a second
+ * visit to the login page. A 401 is shown as a readable message, not as a raw API error.
  */
-export default function LoginPage() {
-  const { login } = useAuth();
+export default function LoginPage({ mode = 'login' }: LoginPageProps) {
+  const isRegister = mode === 'register';
+  const { login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,14 +45,24 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
+      if (isRegister) {
+        await register(username.trim(), email.trim(), password);
+      } else {
+        await login(email, password);
+      }
       const state = location.state as LoginLocationState | null;
       navigate(state?.from ?? ROUTES.fridge, { replace: true });
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) {
+      if (cause instanceof ApiError && cause.status === 401 && !isRegister) {
         setError('Неверный email или пароль');
+      } else if (
+        cause instanceof ApiError &&
+        cause.status === 400 &&
+        /already exists/i.test(cause.message)
+      ) {
+        setError('Такой email или логин уже занят');
       } else {
-        setError(cause instanceof Error ? cause.message : 'Не удалось войти');
+        setError(cause instanceof Error ? cause.message : 'Не удалось выполнить запрос');
       }
     } finally {
       setSubmitting(false);
@@ -68,16 +86,31 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className={styles.panel} aria-labelledby="login-title">
-        <p className={styles.eyebrow}>Рады вас видеть</p>
-        <h1 id="login-title" className={styles.title}>
-          С возвращением!
+      <section className={styles.panel} aria-labelledby="auth-title">
+        <p className={styles.eyebrow}>{isRegister ? 'Начнём' : 'Рады вас видеть'}</p>
+        <h1 id="auth-title" className={styles.title}>
+          {isRegister ? 'Создайте аккаунт' : 'С возвращением!'}
         </h1>
         <p className={styles.subtitle}>
-          Войдите, чтобы вернуться к своему холодильнику и любимым рецептам.
+          {isRegister
+            ? 'Пара полей, и можно собирать рецепты из того, что уже есть в холодильнике.'
+            : 'Войдите, чтобы вернуться к своему холодильнику и любимым рецептам.'}
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
+          {isRegister ? (
+            <TextField
+              id="username"
+              name="username"
+              label="Логин"
+              autoComplete="username"
+              placeholder="anna"
+              maxLength={80}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
+            />
+          ) : null}
           <TextField
             id="email"
             name="email"
@@ -93,8 +126,9 @@ export default function LoginPage() {
             id="password"
             name="password"
             label="Пароль"
-            autoComplete="current-password"
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
             placeholder="••••••••"
+            minLength={isRegister ? 8 : undefined}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -105,20 +139,21 @@ export default function LoginPage() {
             </p>
           ) : null}
           <Button type="submit" fullWidth disabled={submitting} icon={<ArrowRight size={18} />}>
-            {submitting ? 'Входим…' : 'Войти'}
+            {submitting
+              ? isRegister
+                ? 'Создаём…'
+                : 'Входим…'
+              : isRegister
+                ? 'Создать аккаунт'
+                : 'Войти'}
           </Button>
         </form>
 
         <p className={styles.signup}>
-          Ещё нет аккаунта?{' '}
-          <button
-            type="button"
-            className={styles.signupLink}
-            aria-disabled="true"
-            title="Регистрация появится позже"
-          >
-            Создать аккаунт
-          </button>
+          {isRegister ? 'Уже есть аккаунт? ' : 'Ещё нет аккаунта? '}
+          <Link className={styles.signupLink} to={isRegister ? ROUTES.login : ROUTES.register}>
+            {isRegister ? 'Войти' : 'Создать аккаунт'}
+          </Link>
         </p>
 
         <hr className={styles.divider} />

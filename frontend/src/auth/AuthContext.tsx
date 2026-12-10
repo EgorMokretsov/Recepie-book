@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { loginRequest } from '../api/auth';
+import { loginRequest, registerRequest } from '../api/auth';
 
 export const TOKEN_STORAGE_KEY = 'recepie-book.token';
 export const EMAIL_STORAGE_KEY = 'recepie-book.email';
@@ -11,6 +11,7 @@ interface AuthContextValue {
   email: string | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -56,6 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmail(nextEmail);
   }, []);
 
+  const register = useCallback(
+    async (username: string, email: string, password: string) => {
+      await registerRequest(username, email, password);
+      await login(email, password);
+    },
+    [login],
+  );
+
   const logout = useCallback(() => {
     writeStorage(TOKEN_STORAGE_KEY, null);
     writeStorage(EMAIL_STORAGE_KEY, null);
@@ -69,9 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       isAuthenticated: token !== null,
       login,
+      register,
       logout,
     }),
-    [token, email, login, logout],
+    [token, email, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

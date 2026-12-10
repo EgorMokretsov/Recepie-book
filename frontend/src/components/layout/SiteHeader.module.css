@@ -39,7 +39,8 @@
   color: var(--color-ink);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
-  cursor: default;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .authLink:hover {
