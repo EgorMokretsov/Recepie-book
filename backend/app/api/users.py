@@ -10,6 +10,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify
 
 from ..context import get_db
+from ..security import rate_limit
 from ..services import user_service
 from ..validation import json_object_body
 
@@ -17,6 +18,7 @@ bp = Blueprint("users", __name__)
 
 
 @bp.post("/user_preferences")
+@rate_limit("preferences")
 def save_preferences() -> tuple:
     """Store allergies and preferences for ``user_id`` from the body."""
     payload = json_object_body()

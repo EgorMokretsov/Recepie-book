@@ -118,14 +118,14 @@ npm run dev                   # http://localhost:3000
 | Переменная | Назначение |
 |---|---|
 | `DATABASE_URL` | DSN PostgreSQL для локального backend |
-| `JWT_SECRET` | подпись токенов; в Docker без него используется небезопасный `changeme` |
+| `JWT_SECRET` | подпись токенов; обязателен для Docker, без него compose не стартует |
 | `CORS_ORIGINS` | разрешённый origin фронтенда |
 | `AUTO_INIT_SCHEMA` | применить `schema.sql` при старте |
 | `EMBEDDINGS_ENABLED` | включить SBERT, если установлены ML-зависимости |
 | `SMART_RECOMMENDATIONS_ENABLED` | включить TF-IDF + KNN вместо базового ранжирования |
 | `SMART_RECOMMENDATIONS_ARTIFACT` | путь к артефакту модели |
 | `VKUSVILL_MCP_*` | адрес, таймаут и флаг интеграции |
-| `RATE_LIMIT_*` | лимит запросов на login/register |
+| `RATE_LIMIT_*` | лимит запросов на login/register и легаси-маршруты `POST /recipes`, `POST /user_preferences` |
 
 Полный список — в `.env.example` и `backend/.env.example`.
 
@@ -187,7 +187,8 @@ npm run typecheck && npm run lint && npm run format:check && npm run build
 ## Ограничения MVP
 
 - публичный деплой требует отдельной подготовки: `POST /recipes` и `POST /user_preferences`
-  остаются легаси-маршрутами без токена, а в compose без `.env` остаётся дефолтный JWT-секрет;
+  остаются легаси-маршрутами без токена (хотя и с rate limit); JWT-секрет в compose теперь
+  обязателен;
 - лимитер запросов и кэш ВкусВилла живут в памяти процесса и не общие для нескольких воркеров;
 - у ВкусВилла нет OAuth: недоступны персональные скидки и наличие по адресу, не больше
   10 ингредиентов за клик, количество упаковок — оценка;

@@ -73,3 +73,20 @@ def test_rate_limit_blocks_the_third_registration(db_app_factory):
 
     forwarded = {"X-Forwarded-For": "10.0.0.7, 172.16.0.1"}
     assert register(4, forwarded).status_code == 201
+
+
+def test_rate_limit_covers_the_legacy_recipe_endpoint(db_app_factory):
+    """The public POST /recipes stays compatible but is rate-limited per client IP."""
+    limited = db_app_factory(RATE_LIMIT_ENABLED="true", RATE_LIMIT_MAX_REQUESTS="1")
+    client = limited.test_client()
+    recipe = {
+        "name": "Ограниченный рецепт",
+        "ingredients": "молоко",
+        "instructions": "Смешать.",
+        "difficulty_level": "easy",
+    }
+
+    assert client.post("/recipes", json=recipe).status_code == 201
+    blocked = client.post("/recipes", json=recipe)
+    assert blocked.status_code == 429
+    assert "error" in blocked.get_json()

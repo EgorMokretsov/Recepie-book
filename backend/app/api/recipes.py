@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify
 
 from ..context import get_db
+from ..security import rate_limit
 from ..services import recipe_service
 from ..validation import (
     DEFAULT_PAGE_LIMIT,
@@ -33,6 +34,7 @@ def list_recipes() -> tuple:
 
 
 @bp.post("/recipes")
+@rate_limit("recipes")
 def create_recipe() -> tuple:
     """Create a recipe.
 

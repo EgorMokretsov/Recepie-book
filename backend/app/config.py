@@ -25,7 +25,7 @@ DEFAULT_SMART_RECOMMENDATIONS_NEIGHBOURS = 10
 DEFAULT_RATE_LIMIT_MAX_REQUESTS = 10
 DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
 DEFAULT_LOG_LEVEL = "INFO"
-DEFAULT_CORS_ORIGINS = ("*",)
+DEFAULT_CORS_ORIGINS = ("http://localhost:3000",)
 DEFAULT_EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 # Official public MCP server of Vkusvill (sprint 5, task 5); the search and the cart
 # link work without OAuth, personalized tools would need it.
