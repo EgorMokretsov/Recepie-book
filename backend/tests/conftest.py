@@ -56,7 +56,13 @@ def database_url() -> str:
 @pytest.fixture()
 def app():
     """Application without a database (validation and authentication code paths)."""
-    settings = Settings({"JWT_SECRET": TEST_JWT_SECRET, "AUTO_INIT_SCHEMA": "false"})
+    settings = Settings(
+        {
+            "JWT_SECRET": TEST_JWT_SECRET,
+            "AUTO_INIT_SCHEMA": "false",
+            "LEGACY_API_ENABLED": "true",
+        }
+    )
     return create_app(settings)
 
 
@@ -82,6 +88,7 @@ def db_app_factory(database_url):
                 "JWT_SECRET": TEST_JWT_SECRET,
                 "DATABASE_URL": database_url,
                 "AUTO_INIT_SCHEMA": "true",
+                "LEGACY_API_ENABLED": "true",
                 **extra_env,
             }
         )

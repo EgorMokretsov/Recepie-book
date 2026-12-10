@@ -15,7 +15,7 @@ from flask import current_app, g, request
 
 from .config import Settings
 from .context import get_service
-from .errors import TooManyRequests, Unauthorized
+from .errors import NotFound, TooManyRequests, Unauthorized
 
 logger = logging.getLogger(__name__)
 
@@ -114,9 +114,12 @@ class InMemoryRateLimiter:
 
 
 def _client_key() -> str:
-    forwarded_for = request.headers.get("X-Forwarded-For", "")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+    # X-Forwarded-For is client-controlled unless a trusted proxy sets it. Trusting it by
+    # default lets a direct client rotate the header and bypass the login limiter.
+    if get_settings().trust_proxy_headers:
+        forwarded_for = request.headers.get("X-Forwarded-For", "")
+        if forwarded_for:
+            return forwarded_for.split(",")[0].strip()
     return request.remote_addr or "unknown"
 
 
@@ -135,3 +138,9 @@ def rate_limit(bucket: str) -> Callable[[F], F]:
         return wrapper  # type: ignore[return-value]
 
     return decorator
+
+
+def require_legacy_api() -> None:
+    """Reject the old multi-user routes unless the deployment explicitly enables them."""
+    if not get_settings().legacy_api_enabled:
+        raise NotFound("This legacy endpoint is disabled; use the token-protected /profile routes")

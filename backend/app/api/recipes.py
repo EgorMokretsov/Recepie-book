@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify
 
 from ..context import get_db
-from ..security import rate_limit
+from ..security import rate_limit, require_legacy_api
 from ..services import recipe_service
 from ..validation import (
     DEFAULT_PAGE_LIMIT,
@@ -40,7 +40,9 @@ def create_recipe() -> tuple:
 
     openapi.yaml documents that the token check is commented out for this route,
     therefore no ``token_required`` decorator is applied (see CONTRIBUTION.md §16).
+    The route is disabled unless ``LEGACY_API_ENABLED=true``.
     """
+    require_legacy_api()
     payload = json_object_body()
     return jsonify(recipe_service.create_recipe(get_db(), payload)), 201
 
