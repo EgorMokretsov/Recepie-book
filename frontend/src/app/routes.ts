@@ -8,6 +8,7 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  register: '/register',
   recipe: '/recipes/:recipeId',
   fridge: '/fridge',
   recommendations: '/recommendations',

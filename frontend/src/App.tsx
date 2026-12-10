@@ -37,6 +37,7 @@ export default function App() {
         <Routes>
           <Route element={<AuthLayout />}>
             <Route path={ROUTES.login} element={<LoginPage />} />
+            <Route path={ROUTES.register} element={<LoginPage mode="register" />} />
           </Route>
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
