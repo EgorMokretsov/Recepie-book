@@ -61,6 +61,7 @@ python -m app.ml.evaluate --model app/ml/artifacts/v1.json   # ровно тот
 python -m app.ml.evaluate --from-db --limit 20000 --k 10
 ```
 
+То же одной командой (из `backend`, при заданном `DATABASE_URL`): `bash scripts/build_model.sh`.
 Артефакт по умолчанию пишется в `backend/app/ml/artifacts/v1.json` — каталог в `.gitignore`
 (см. `docs/sprint-2-plan.md`: данные и артефакты не коммитятся). Другой путь задаётся
 `--out` при обучении и `SMART_RECOMMENDATIONS_ARTIFACT` в окружении сервиса:
