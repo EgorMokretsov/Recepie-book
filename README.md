@@ -38,7 +38,7 @@ docker compose up --build
 
 Сервисы:
 
-- frontend — <http://localhost:3000>;
+- frontend — <http://localhost:3000> (production-сборка Vite, раздаётся nginx);
 - API — <http://localhost:8000>, проверки `/health` и `/ready`;
 - Swagger UI — <http://localhost:8080>.
 
@@ -118,6 +118,7 @@ npm run dev                   # http://localhost:3000
 | Переменная | Назначение |
 |---|---|
 | `DATABASE_URL` | DSN PostgreSQL для локального backend |
+| `VITE_API_URL` | адрес API, вшивается в frontend при сборке Docker-образа |
 | `JWT_SECRET` | подпись токенов; обязателен для Docker, без него compose не стартует |
 | `CORS_ORIGINS` | разрешённый origin фронтенда |
 | `AUTO_INIT_SCHEMA` | применить `schema.sql` при старте |
@@ -193,7 +194,6 @@ npm run typecheck && npm run lint && npm run format:check && npm run build
 - у ВкусВилла нет OAuth: недоступны персональные скидки и наличие по адресу, не больше
   10 ингредиентов за клик, количество упаковок — оценка;
 - свои рецепты не поддерживают фото и пошаговые шаги; таймеры видны только на странице рецепта;
-- frontend в Docker запускается через Vite dev server, а не production-сборку;
 - датасет Povarenok и производный ML-артефакт не коммитятся, потому что лицензия датасета
   не указана.
 

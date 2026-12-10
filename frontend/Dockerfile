@@ -1,9 +1,7 @@
-# Frontend image (sprint 3, task 3: React skeleton and routing).
-#
-# docker-compose mounts ./frontend into /app and keeps node_modules in an anonymous
-# volume, so the image only has to provide a working toolchain: the dependencies are
-# installed from the lockfile at build time and reused until the lockfile changes.
-FROM node:22-slim
+# syntax=docker/dockerfile:1
+
+# ---------- build stage: Vite produces the static bundle ----------
+FROM node:22-slim AS build
 
 WORKDIR /app
 
@@ -12,7 +10,19 @@ RUN npm ci --no-fund --no-audit
 
 COPY . .
 
-EXPOSE 3000
+# The API address is baked into the bundle at build time. The default works for the
+# local compose stack; a different host is passed as a build argument.
+ARG VITE_API_URL=http://localhost:8000
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
 
-# 0.0.0.0 is required inside a container; 3000 is the origin CORS_ORIGINS expects.
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
+# ---------- runtime stage: nginx serves the bundle ----------
+FROM nginx:1.27-alpine AS runtime
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
