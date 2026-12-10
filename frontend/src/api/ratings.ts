@@ -28,7 +28,13 @@ export interface Preferences {
   liked: number;
   disliked: number;
   allergies: string[];
+  preferences: string[];
   ratings: RatedRecipe[];
+}
+
+export interface PreferencesInput {
+  allergies: string[];
+  preferences: string[];
 }
 
 interface MessageResponse {
@@ -68,4 +74,13 @@ export function removeRating(token: string, recipeId: number): Promise<MessageRe
 /** `GET /profile/preferences`: the preference profile of the token owner. */
 export function getPreferences(token: string, signal?: AbortSignal): Promise<Preferences> {
   return apiRequest<Preferences>('/profile/preferences', { token, signal });
+}
+
+/** `PUT /profile/preferences`: replace allergies and preferences, return the profile. */
+export function updatePreferences(token: string, input: PreferencesInput): Promise<Preferences> {
+  return apiRequest<Preferences>('/profile/preferences', {
+    method: 'PUT',
+    body: input,
+    token,
+  });
 }

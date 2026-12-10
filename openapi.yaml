@@ -440,8 +440,7 @@ paths:
       summary: Профиль предпочтений пользователя
       description: >
         Оценки текущего пользователя (от новых к старым), их количество по каждому
-        значению и список аллергий из user_allergy_preferences. user_id берётся только
-        из токена.
+        значению, аллергии и предпочтения. user_id берётся только из токена.
       security:
         - bearerAuth: []
       responses:
@@ -451,6 +450,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Preferences'
+        '401':
+          description: Токен не передан, недействителен или просрочен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags: [Ratings]
+      summary: Обновить аллергии и предпочтения
+      description: >
+        Полностью заменяет списки аллергий и предпочтений текущего пользователя.
+        user_id берётся только из токена и в теле не принимается.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePreferencesInput'
+      responses:
+        '200':
+          description: Обновлённый профиль предпочтений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          description: Списки содержат не строки, пустые значения или слишком длинные термины
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: Токен не передан, недействителен или просрочен
           content:
@@ -1427,7 +1459,7 @@ components:
 
     Preferences:
       type: object
-      required: [liked, disliked, allergies, ratings]
+      required: [liked, disliked, allergies, preferences, ratings]
       properties:
         liked:
           type: integer
@@ -1439,10 +1471,27 @@ components:
           type: array
           items:
             type: string
+        preferences:
+          type: array
+          items:
+            type: string
         ratings:
           type: array
           items:
             $ref: '#/components/schemas/RatedRecipe'
+
+    ProfilePreferencesInput:
+      type: object
+      description: Полная замена аллергий и предпочтений; отсутствующий список очищается.
+      properties:
+        allergies:
+          type: array
+          items:
+            type: string
+        preferences:
+          type: array
+          items:
+            type: string
 
     Ingredient:
       type: object

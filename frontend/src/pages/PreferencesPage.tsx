@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ApiError } from '../api/client';
-import { getPreferences } from '../api/ratings';
+import { getPreferences, updatePreferences } from '../api/ratings';
 import type { Preferences } from '../api/ratings';
 import { ROUTES, recipePath } from '../app/routes';
 import { useAuth } from '../auth/AuthContext';
+import Button from '../components/ui/Button';
+import TextField from '../components/ui/TextField';
 import styles from './PreferencesPage.module.css';
 
 /**
@@ -96,8 +99,8 @@ export default function PreferencesPage() {
       <header className={styles.header}>
         <h1 className={styles.title}>Профиль предпочтений</h1>
         <p className={styles.lead}>
-          Оценки и аллергии, на которые опираются рекомендации. Управлять ими можно на странице
-          рецепта.
+          Оценки, аллергии и предпочтения, на которые опираются рекомендации. Оценки ставятся на
+          странице рецепта, а списки аллергий и предпочтений можно изменить здесь.
         </p>
       </header>
 
@@ -114,6 +117,21 @@ export default function PreferencesPage() {
           <span className={styles.metricValue}>{preferences.allergies.length}</span>
           <span className={styles.metricLabel}>Аллергии</span>
         </div>
+      </section>
+
+      <section className={styles.block} aria-labelledby="profile-settings-heading">
+        <h2 id="profile-settings-heading" className={styles.blockTitle}>
+          Аллергии и предпочтения
+        </h2>
+        <p className={styles.hint}>
+          Перечислите продукты и вкусы через запятую. Пустое поле очищает список.
+        </p>
+        <PreferencesEditor
+          token={token}
+          profile={preferences}
+          onSaved={setPreferences}
+          onUnauthorized={logout}
+        />
       </section>
 
       <section className={styles.block} aria-labelledby="ratings-heading">
@@ -165,5 +183,87 @@ export default function PreferencesPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+interface PreferencesEditorProps {
+  token: string;
+  profile: Preferences;
+  onSaved: (profile: Preferences) => void;
+  onUnauthorized: () => void;
+}
+
+function parseTerms(value: string): string[] {
+  const terms = value
+    .split(',')
+    .map((term) => term.trim())
+    .filter(Boolean);
+  return [...new Set(terms)];
+}
+
+function PreferencesEditor({ token, profile, onSaved, onUnauthorized }: PreferencesEditorProps) {
+  const [allergies, setAllergies] = useState(profile.allergies.join(', '));
+  const [preferences, setPreferences] = useState((profile.preferences ?? []).join(', '));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const updated = await updatePreferences(token, {
+        allergies: parseTerms(allergies),
+        preferences: parseTerms(preferences),
+      });
+      onSaved(updated);
+      setSaved(true);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить профиль');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className={styles.editor} onSubmit={handleSubmit}>
+      <div className={styles.editorGrid}>
+        <TextField
+          id="profile-allergies"
+          label="Аллергии"
+          placeholder="молоко, орехи"
+          value={allergies}
+          onChange={(event) => setAllergies(event.target.value)}
+        />
+        <TextField
+          id="profile-preferences"
+          label="Предпочтения"
+          placeholder="веганское, суп"
+          value={preferences}
+          onChange={(event) => setPreferences(event.target.value)}
+        />
+      </div>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className={styles.editorActions}>
+        <Button type="submit" disabled={saving}>
+          {saving ? 'Сохраняем…' : 'Сохранить'}
+        </Button>
+        {saved ? (
+          <span className={styles.success} role="status">
+            Сохранено
+          </span>
+        ) : null}
+      </div>
+    </form>
   );
 }

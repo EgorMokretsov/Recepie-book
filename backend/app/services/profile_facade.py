@@ -45,6 +45,7 @@ class ProfileFacade:
             "liked": totals["like"],
             "disliked": totals["dislike"],
             "allergies": allergies,
+            "preferences": parse_terms(user["preferences"]),
             "ratings": [
                 {
                     "recipe_id": int(row["recipe_id"]),

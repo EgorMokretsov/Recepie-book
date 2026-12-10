@@ -26,6 +26,7 @@ const PREFERENCES: Preferences = {
   liked: 1,
   disliked: 1,
   allergies: ['milk'],
+  preferences: ['vegan'],
   ratings: [
     {
       recipe_id: 7,
@@ -109,6 +110,17 @@ function mockFetch({
       return jsonResponse([]);
     }
     if (url.includes('/profile/preferences')) {
+      if (method === 'PUT') {
+        const body = JSON.parse(String(init?.body)) as {
+          allergies?: string[];
+          preferences?: string[];
+        };
+        return jsonResponse({
+          ...preferences,
+          allergies: body.allergies ?? [],
+          preferences: body.preferences ?? [],
+        });
+      }
       return jsonResponse(preferences, preferencesStatus);
     }
     return jsonResponse({ error: 'Not found' }, 404);
@@ -200,11 +212,36 @@ describe('preference profile', () => {
   });
 
   it('shows an empty state when nothing is rated and no allergy is set', async () => {
-    mockFetch({ preferences: { liked: 0, disliked: 0, allergies: [], ratings: [] } });
+    mockFetch({
+      preferences: { liked: 0, disliked: 0, allergies: [], preferences: [], ratings: [] },
+    });
     renderAt('/preferences');
 
     expect(await screen.findByText(/Пока нет оценок/)).toBeInTheDocument();
     expect(screen.getByText(/Аллергии не указаны/)).toBeInTheDocument();
+  });
+
+  it('saves edited allergies and preferences', async () => {
+    const user = userEvent.setup();
+    const { calls } = mockFetch();
+    renderAt('/preferences');
+
+    await screen.findByRole('heading', { name: 'Профиль предпочтений' });
+    const allergies = screen.getByRole('textbox', { name: 'Аллергии' });
+    const preferences = screen.getByRole('textbox', { name: 'Предпочтения' });
+
+    await user.clear(allergies);
+    await user.type(allergies, 'nuts, soy');
+    await user.clear(preferences);
+    await user.type(preferences, 'vegan');
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(await screen.findByText('Сохранено')).toBeInTheDocument();
+    const save = calls.find(
+      (call) => call.method === 'PUT' && call.url.includes('/profile/preferences'),
+    );
+    expect(save).toBeDefined();
+    expect(screen.getByText('nuts')).toBeInTheDocument();
   });
 
   it('returns to the login screen when the token is rejected', async () => {

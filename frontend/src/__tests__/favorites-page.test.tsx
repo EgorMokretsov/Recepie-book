@@ -88,7 +88,7 @@ function mockFetch({
       return jsonResponse([]);
     }
     if (url.includes('/profile/preferences')) {
-      return jsonResponse({ liked: 0, disliked: 0, allergies: [], ratings: [] });
+      return jsonResponse({ liked: 0, disliked: 0, allergies: [], preferences: [], ratings: [] });
     }
     return jsonResponse({ error: 'Not found' }, 404);
   });
