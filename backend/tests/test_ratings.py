@@ -136,6 +136,7 @@ def test_preferences_show_only_the_ratings_of_the_token_owner(db_client, registe
     assert body["liked"] == 1
     assert body["disliked"] == 1
     assert body["allergies"] == ["peanuts", "milk"]
+    assert body["preferences"] == []
     # Newest first: the dislike was stored last.
     assert [item["recipe_id"] for item in body["ratings"]] == [disliked_recipe, liked_recipe]
     assert body["ratings"][0]["recipe_name"] == "Flour soup"
@@ -143,7 +144,13 @@ def test_preferences_show_only_the_ratings_of_the_token_owner(db_client, registe
     assert body["ratings"][0]["created_at"]
 
     other = db_client.get("/profile/preferences", headers=_auth(other_token))
-    assert other.get_json() == {"liked": 0, "disliked": 0, "allergies": [], "ratings": []}
+    assert other.get_json() == {
+        "liked": 0,
+        "disliked": 0,
+        "allergies": [],
+        "preferences": [],
+        "ratings": [],
+    }
 
 
 def test_recommendations_exclude_disliked_recipes_and_prefer_liked_ones(db_client, register_user):
@@ -168,3 +175,44 @@ def test_recommendations_exclude_disliked_recipes_and_prefer_liked_ones(db_clien
     nothing = db_client.get("/recommend_recipes", headers=_auth(token)).get_json()
     assert nothing["recipes"] == []
     assert "disliked" in nothing["message"]
+
+
+def test_update_profile_replaces_lists_and_returns_the_profile(db_client, register_user, db):
+    """PUT /profile/preferences takes the owner from the token and returns fresh data."""
+    user_id, token = register_user()
+
+    response = db_client.put(
+        "/profile/preferences",
+        json={"allergies": ["nuts", "milk"], "preferences": ["vegan", "soup"]},
+        headers=_auth(token),
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["allergies"] == ["nuts", "milk"]
+    assert body["preferences"] == ["vegan", "soup"]
+    stored = db.fetch_one("SELECT allergies, preferences FROM users WHERE id = %s", (user_id,))
+    assert stored["allergies"] == "nuts, milk"
+    assert stored["preferences"] == "vegan, soup"
+    normalized = db.fetch_all(
+        "SELECT allergy_name FROM user_allergy_preferences WHERE user_id = %s ORDER BY id",
+        (user_id,),
+    )
+    assert [row["allergy_name"] for row in normalized] == ["nuts", "milk"]
+
+    cleared = db_client.put("/profile/preferences", json={"allergies": []}, headers=_auth(token))
+    assert cleared.status_code == 200
+    assert cleared.get_json()["allergies"] == []
+    assert cleared.get_json()["preferences"] == []
+
+
+def test_update_profile_requires_a_token_and_valid_lists(db_client, register_user):
+    _, token = register_user()
+
+    assert db_client.put("/profile/preferences", json={"allergies": []}).status_code == 401
+    assert (
+        db_client.put(
+            "/profile/preferences", json={"allergies": "nuts"}, headers=_auth(token)
+        ).status_code
+        == 400
+    )

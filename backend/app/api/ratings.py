@@ -10,7 +10,7 @@ from flask import Blueprint, jsonify
 
 from ..context import get_db
 from ..security import current_user_id, token_required
-from ..services import profile_facade, rating_service
+from ..services import profile_facade, rating_service, user_service
 from ..validation import json_object_body
 
 bp = Blueprint("ratings", __name__)
@@ -47,3 +47,11 @@ def preferences() -> tuple:
     variant 7), so the HTTP layer does not know about the user and rating models.
     """
     return jsonify(profile_facade.preferences(get_db(), current_user_id())), 200
+
+
+@bp.put("/profile/preferences")
+@token_required
+def update_preferences() -> tuple:
+    """Replace the allergies and preferences of the token owner."""
+    payload = json_object_body()
+    return jsonify(user_service.update_profile(get_db(), current_user_id(), payload)), 200
